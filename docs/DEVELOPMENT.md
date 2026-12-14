@@ -67,7 +67,7 @@ cargo test -p pigmentra-app --test gui_view3d     # 1 つの束
 - cargo-deny（`ubuntu-24.04`。`.github/workflows/cargo-deny.yml`）: 週 1 回（月曜 03:23 UTC）と手動だけで、毎回の CI には入れません。`deny.toml` の決まりで advisories（既知の脆弱性・取り下げられたバージョン）・bans・licenses・sources を確かめます
   （手元では `cargo deny --locked check advisories bans licenses sources`）。cargo-deny はバージョンを固定して `cargo install` します（`deny.toml` の書式はバージョンに結びつくので、上げるときは一緒に確かめます）。
   `paste`（RUSTSEC-2024-0436、保守の終わり）は egui_dock がビルドの時だけ使うマクロで、脆弱性ではないので理由つきで無視しています。`pigmentra-mock` は配らないクレートなので、`deny.toml` の `exclude` で依存ごと調べません（配る物は `cargo xtask preflight` が見ます）。見つけた脆弱性は、更新で直せるか、使われ方に当たらないかを確かめ、後者だけを理由つきで `ignore` に足します。
-- Windows（`windows-latest`、MSVC）: `cargo build -p pigmentra-app -p pigmentra-cli --locked`、core・io・mcp・update・xtask の結合テスト（`--test '*'`）と、app の `--test headless`。GPU・画面の統合テストは対象外です。
+- Windows（`windows-latest`、MSVC）: `cargo build -p pigmentra-app -p pigmentra-cli --locked`、core・io・mcp・update・xtask の結合テスト（`--test '*'`）、core・io の example の `cargo check`、、app の `--test headless`。GPU・画面の統合テストは対象外です。
 - macOS（`macos-14`、Apple Silicon）: Windows のジョブと同じ手順です。macOS のタブレットの入力（`pen::mac_tablet`）がビルドできることも見ます。配る物（.app と ad-hoc の署名）はこのジョブでは作らず、`dist` のジョブ（`dist-build.yml`）が macOS の runner で作ります（[配布の手順](RELEASING.md#macos-の試作)）。
 - どの OS でも [Swatinem/rust-cache](https://github.com/Swatinem/rust-cache) を使い、同じブランチの古い CI は後続の実行で取り消します。
 

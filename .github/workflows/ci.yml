@@ -207,6 +207,9 @@ jobs:
       - name: 描画を使わないクレートの試験
         if: ${{ !cancelled() }}
         run: cargo test --locked --no-fail-fast -p pigmentra-core -p pigmentra-io -p pigmentra-mcp -p pigmentra-update -p xtask --test '*' -- --test-threads=1
+      - name: 計測の example のコンパイルの確かめ（試験は結合テストだけをビルドするので、example はここで見る。リンクはしない）
+        if: ${{ !cancelled() }}
+        run: cargo check --locked --examples -p pigmentra-core -p pigmentra-io
       - name: アプリの画面なしの試験
         if: ${{ !cancelled() }}
         run: cargo test -p pigmentra-app --test headless --locked -- --test-threads=1
@@ -234,6 +237,9 @@ jobs:
       - name: 描画を使わないクレートの試験
         if: ${{ !cancelled() }}
         run: cargo test --locked --no-fail-fast -p pigmentra-core -p pigmentra-io -p pigmentra-mcp -p pigmentra-update -p xtask --test '*' -- --test-threads=1
+      - name: 計測の example のコンパイルの確かめ（試験は結合テストだけをビルドするので、example はここで見る。リンクはしない）
+        if: ${{ !cancelled() }}
+        run: cargo check --locked --examples -p pigmentra-core -p pigmentra-io
       - name: アプリの画面なしの試験
         if: ${{ !cancelled() }}
         run: cargo test -p pigmentra-app --test headless --locked -- --test-threads=1
