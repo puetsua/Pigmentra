@@ -630,6 +630,13 @@ fn dialog_text(lang: crate::lang::Lang, reason: Option<&str>, labelled: bool) ->
 
 pub fn open_folder(path: &Path) -> std::io::Result<()> {
     fs::create_dir_all(path)?;
+    // 起動した explorer.exe は、もう動いているシェルへ頼みを渡して終わる。前面に出す許しが無いとウィンドウがアプリの後ろに開くので、
+    // 前面のアプリ（自分）から許しを渡しておく（失敗しても開くことはできる）。
+    #[cfg(windows)]
+    unsafe {
+        use windows::Win32::UI::WindowsAndMessaging::{AllowSetForegroundWindow, ASFW_ANY};
+        let _ = AllowSetForegroundWindow(ASFW_ANY);
+    }
     #[cfg(windows)]
     let mut command = std::process::Command::new("explorer.exe");
     #[cfg(target_os = "macos")]

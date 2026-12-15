@@ -75,6 +75,16 @@ pub enum UpdateAction {
     Later,
     /// 新しい版のウィンドウ: あとで（ヘルプのメニューの項目は残る）。
     CloseOffer,
+    /// 手で確かめた結果のウィンドウを閉じる。
+    CloseCheck,
+}
+
+/// 手で確かめた結果のウィンドウ（確かめている間・最新・失敗）。新しい版を見つけたら、このウィンドウを閉じて新しい版のウィンドウを出す。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum CheckWindow {
+    Checking,
+    UpToDate,
+    Failed(String),
 }
 
 /// 通信を作る口（試験は、偽の通信に差し替える）。
@@ -210,6 +220,8 @@ pub struct UpdateState {
     ready: Option<Ready>,
     /// 新しい版のウィンドウ（手で確かめて見つけた版を、今の版と並べて、更新するかを選ばせる）を出している。
     offer_open: bool,
+    /// 手で確かめた結果のウィンドウ（閉じれば None。確かめている途中に閉じたら、結果は状態の帯にだけ出す）。
+    check_window: Option<CheckWindow>,
     /// 準備のウィンドウを出したい（描いている最中は、描き終わるまで待つ）。
     ready_wanted: bool,
     ready_open: bool,
@@ -274,6 +286,7 @@ impl UpdateState {
             offer: None,
             ready: None,
             offer_open: false,
+            check_window: None,
             ready_wanted: false,
             ready_open: false,
             ready_blocked: false,
@@ -326,6 +339,11 @@ impl UpdateState {
         self.offer_open && self.offer.is_some()
     }
 
+    /// 手で確かめた結果のウィンドウ。
+    pub fn check_window(&self) -> Option<&CheckWindow> {
+        self.check_window.as_ref()
+    }
+
     /// 今の版（新しい版のウィンドウに並べる）。
     pub fn current(&self) -> &Version {
         &self.current
@@ -338,7 +356,7 @@ impl UpdateState {
 
     /// 更新のウィンドウ（初回の問い・新しい版・準備）が開いている（キーの割り当てを止める）。
     pub fn window_open(&self) -> bool {
-        self.asking || self.is_offer_open() || self.ready_open
+        self.asking || self.is_offer_open() || self.check_window.is_some() || self.ready_open
     }
 
     /// 更新のために終わろうとしている。
@@ -598,10 +616,13 @@ impl AppState {
     }
 
     /// 「Pigmentra について」で今の版を見たとき: 新しい版を見つけていれば、更新するかを選ぶウィンドウを出す（ここでは通信しない）。
-    pub(crate) fn update_show_offer(&mut self) {
-        if self.services.update.enabled() && self.services.update.offer.is_some() {
+    /// 出したら true。
+    pub(crate) fn update_show_offer(&mut self) -> bool {
+        let show = self.services.update.enabled() && self.services.update.offer.is_some();
+        if show {
             self.services.update.offer_open = true;
         }
+        show
     }
 
     pub(crate) fn update_apply(&mut self, action: UpdateAction) {
@@ -624,6 +645,7 @@ impl AppState {
                 self.update_install();
             }
             UpdateAction::CloseOffer => self.services.update.offer_open = false,
+            UpdateAction::CloseCheck => self.services.update.check_window = None,
             UpdateAction::Cancel => {
                 if let Some(job) = &self.services.update.job {
                     job.link.cancel.store(true, Ordering::Relaxed);
@@ -726,6 +748,7 @@ impl AppState {
         }
         if manual {
             self.info(Source::Update, lang.t("update-checking-for-updates"));
+            self.services.update.check_window = Some(CheckWindow::Checking);
         }
         self.services.update.job = Some(Job {
             kind: Kind::Check { manual },
@@ -847,22 +870,28 @@ impl AppState {
                             self.services.update.offer = Some(Offer { version, update });
                             // 手で確かめたときだけ、更新するかを選ぶウィンドウを出す（起動時の確かめはヘルプのメニューの印だけ）。
                             if manual {
+                                self.services.update.check_window = None;
                                 self.services.update.offer_open = true;
                             }
                         }
                         Ok(None) => {
                             if manual {
                                 self.info(Source::Update, lang.t("update-pigmentra-is-up-to-date"));
+                                if self.services.update.check_window.is_some() {
+                                    self.services.update.check_window = Some(CheckWindow::UpToDate);
+                                }
                             }
                         }
                         // 起動時の確かめの失敗は、利用者が頼んだことではないので知らせない。
                         Err(failure) => {
                             if manual {
-                                self.notify(
-                                    failure_kind(&failure),
-                                    Source::Update,
-                                    crate::lang::update_failure(lang, "check", failure),
-                                );
+                                let kind = failure_kind(&failure);
+                                let text = crate::lang::update_failure(lang, "check", failure);
+                                self.notify(kind, Source::Update, text.clone());
+                                if self.services.update.check_window.is_some() {
+                                    self.services.update.check_window =
+                                        Some(CheckWindow::Failed(text));
+                                }
                             }
                         }
                     },
