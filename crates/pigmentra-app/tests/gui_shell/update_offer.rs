@@ -201,4 +201,33 @@ fn a_manual_check_and_about_always_answer_in_a_window() {
     h.get_by_label("閉じる").click();
     h.run();
     assert!(!h.state().state.ui.about_open);
+
+    // 確かめている間に閉じた: 新しい版が見つかっても、後から新しい版のウィンドウで前を塞がない（ヘルプのメニューの印だけ）。
+    online.store(true, std::sync::atomic::Ordering::Relaxed);
+    h.state_mut().state.services.update.configure_for_test(
+        Some(key.verifying_key().to_bytes()),
+        "0.2.0",
+        Some(WINDOWS_ARCHIVE),
+        Mode::Page,
+    );
+    h.state_mut()
+        .state
+        .apply(Action::Update(UpdateAction::Check));
+    assert_eq!(window(&h), Some(CheckWindow::Checking));
+    h.state_mut()
+        .state
+        .apply(Action::Update(UpdateAction::CloseCheck));
+    let start = Instant::now();
+    while h.state().state.services.update.is_busy() {
+        assert!(
+            start.elapsed() < Duration::from_secs(10),
+            "確かめが終わらない"
+        );
+        std::thread::sleep(Duration::from_millis(10));
+        h.step();
+    }
+    h.run();
+    assert!(h.state().state.services.update.offer().is_some());
+    assert!(!h.state().state.services.update.is_offer_open());
+    assert_eq!(window(&h), None);
 }

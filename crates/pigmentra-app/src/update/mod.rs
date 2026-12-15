@@ -714,9 +714,17 @@ impl AppState {
 
     fn update_start_check(&mut self, manual: bool) {
         let lang = self.lang;
-        if self.services.update.job.is_some() {
+        if let Some(job) = &mut self.services.update.job {
             if manual {
-                self.refuse(Source::Update, lang.t("update-an-update-job-is-running"));
+                if let Kind::Check { manual: running } = &mut job.kind {
+                    // 起動時の確かめの途中に手で確かめた: その確かめを手で頼んだものとして、結果をウィンドウで答える。
+                    *running = true;
+                    self.services.update.check_window = Some(CheckWindow::Checking);
+                } else {
+                    let text = lang.t("update-an-update-job-is-running");
+                    self.refuse(Source::Update, text);
+                    self.services.update.check_window = Some(CheckWindow::Failed(text.into()));
+                }
             }
             return;
         }
@@ -740,10 +748,11 @@ impl AppState {
                 let _ = tx.send(Outcome::Checked(worker.check(&current, target, beta)));
             });
         if let Err(e) = spawned {
-            self.fail(
-                Source::Update,
-                crate::lang::update_start_failure(lang, "check", &e),
-            );
+            let text = crate::lang::update_start_failure(lang, "check", &e);
+            self.fail(Source::Update, text.clone());
+            if manual {
+                self.services.update.check_window = Some(CheckWindow::Failed(text));
+            }
             return;
         }
         if manual {
@@ -868,9 +877,9 @@ impl AppState {
                                 );
                             }
                             self.services.update.offer = Some(Offer { version, update });
-                            // 手で確かめたときだけ、更新するかを選ぶウィンドウを出す（起動時の確かめはヘルプのメニューの印だけ）。
-                            if manual {
-                                self.services.update.check_window = None;
+                            // 手で確かめて、結果のウィンドウを開いたままのときだけ、更新するかを選ぶウィンドウに替える（起動時の確かめと、
+                            // 確かめている間に閉じたときは、ヘルプのメニューの印と状態の帯だけ。後から急に前を塞がない）。
+                            if manual && self.services.update.check_window.take().is_some() {
                                 self.services.update.offer_open = true;
                             }
                         }

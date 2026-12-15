@@ -83,7 +83,8 @@ fn check(ctx: &egui::Context, app: &mut AppState) {
         title: lang.t("update-update-check").into(),
         icon: "info",
         modal: true,
-        width: 400.0,
+        // 失敗の理由が 1 行に収まる幅（収まらない分はツールチップで全文）
+        width: 480.0,
         summary: Some((summary, warning)),
         rows: vec![Row::text(
             lang.f("update-current-version", &[("version", update.current())]),

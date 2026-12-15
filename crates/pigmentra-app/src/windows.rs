@@ -53,7 +53,7 @@ pub struct ListSpec {
     pub close_label: String,
 }
 
-/// 名前のウィンドウ（"bake"・"export"・"export-confirm"・"export-report"・"psd-confirm"・"psd-import"・"psd-report"・"merge-confirm"）の最後に描いた矩形（試験がウィンドウの中だけを撮る）。
+/// 名前のウィンドウ（"bake"・"export"・"export-confirm"・"export-report"・"psd-confirm"・"psd-import"・"psd-report"・"merge-confirm"・"about"・"update-ask"・"update-check"・"update-offer"・"update-ready"）の最後に描いた矩形（試験がウィンドウの中だけを撮る）。
 pub fn window_rect(ctx: &egui::Context, name: &str) -> Option<Rect> {
     let id = if name == "bake" {
         Id::new("pigmentra.bake-window")
