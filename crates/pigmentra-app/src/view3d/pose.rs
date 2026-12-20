@@ -31,7 +31,7 @@ use pigmentra_core::geometry::{
     model_triangles, BvhUpdate, GeometryError, ModelMesh, SurfaceGeometry, DEFAULT_WELD_TOLERANCE,
 };
 use pigmentra_core::skin::{demo_figure, FigureDetail, Pose, Rig};
-use pigmentra_model::{load_fbx_with, LoadControl, ModelLimits};
+use pigmentra_model::{is_supported_model_path, load_model_with, LoadControl, ModelLimits};
 
 use loads::LoadProgress;
 
@@ -327,7 +327,7 @@ pub fn load_figure(view3d: &mut View3dState) -> Result<(), ViewError> {
 /// 進み具合のうち、ファイルの読み込みと変換（pigmentra-model）が占める分（残りは休みの形の組み立て）。
 const MODEL_SHARE: f32 = 0.85;
 
-/// FBX を読んで休みの形まで組む（呼んだスレッドで。取消の旗は pigmentra-model の区切りと、組み立ての区切りで見る）。
+/// モデル（FBX / .blend）を読んで休みの形まで組む（呼んだスレッドで。取消の旗は pigmentra-model の区切りと、組み立ての区切りで見る）。
 fn load_blocking(
     path: &Path,
     limits: &ModelLimits,
@@ -338,7 +338,7 @@ fn load_blocking(
     let note = |fraction: f32| {
         progress.set(fraction * MODEL_SHARE);
     };
-    let model = load_fbx_with(
+    let model = load_model_with(
         path,
         limits,
         LoadControl {
@@ -958,13 +958,13 @@ pub fn sync_modified(app: &mut AppState) {
 
 /// フレームの初めに（app から）: 読み込みを見て、知らせを出す。3D ビューのタブを前に出すなら true。
 pub fn frame(app: &mut AppState, ctx: &egui::Context) -> bool {
-    // ウィンドウに落とした FBX を開く
+    // ウィンドウに落とした FBX・.blend を開く
     let dropped = ctx.input(|i| {
         i.raw
             .dropped_files
             .iter()
             .map(|f| f.path().to_path_buf())
-            .find(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("fbx")))
+            .find(|p| is_supported_model_path(p))
     });
     if let Some(path) = dropped {
         open_file(app, &path);

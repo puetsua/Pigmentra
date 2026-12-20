@@ -710,8 +710,8 @@ impl Lang {
 
     pub fn model_error(self, error: &ModelError) -> String {
         let text = self.model_error_text(error);
-        // ufbx の文には制作物の中の名前が入りうるので、失敗の文として覚えない
-        if matches!(error, ModelError::Parse(_)) {
+        // ufbx や Blender の文には制作物の中の名前やパスが入りうるので、失敗の文として覚えない
+        if matches!(error, ModelError::Parse(_) | ModelError::BlendConvert(_)) {
             text
         } else {
             crate::crash::problem(text)
@@ -722,6 +722,8 @@ impl Lang {
             // 「〜できません: 理由」のコロンでつないだ形にしない
             ModelError::Io(e) => self.with_reason(self.t("lang-cannot-read-the-file"), e),
             ModelError::Parse(e) => self.with_reason(self.t("lang-invalid-fbx"), e),
+            ModelError::BlenderMissing => self.t("lang-blender-missing").into(),
+            ModelError::BlendConvert(e) => self.with_reason(self.t("lang-blend-convert-failed"), e),
             _ if self == Self::Ja => error.to_string(),
             ModelError::FileTooLarge { bytes, limit } => format!(
                 "File too large ({:.1} MiB, maximum {:.0} MiB)",

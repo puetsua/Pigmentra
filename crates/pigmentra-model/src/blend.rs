@@ -1,0 +1,489 @@
+//! Blender（`.blend`）ファイルを、インストール済みの Blender を裏で起動して一時 FBX に変換してから読む（Unity と同じ方式）。
+//!
+//! - セキュリティ: `--disable-autoexec` を入力の `.blend` より**前**に置き、ファイル内の自動実行スクリプトを動かさない。
+//! - 安定性: `--factory-startup` と `--python-exit-code 1` で、利用者のアドオンや既定のシーン設定に左右されず、失敗を確実に返す。
+//! - 掃除: 変換スクリプト・一時 FBX・stderr のログは一時フォルダに置き、`TempDir` の `Drop` で必ず消す。元の `.blend` は書き換えない。
+//! - 進み具合と取消: 変換中も `LoadControl::cancel` を 50 ms ごとに確認し、取り消されたら子プロセスを止めて `ModelError::Cancelled` を返す。
+//! - Blender の探索: `PIGMENTRA_BLENDER`（設定されていればそれだけを使う）→ `PATH` → OS の一般的なインストール先（Blender の新しい版を優先）。
+
+use std::io::Read;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Duration;
+
+use crate::fbx::{load_fbx_with, Gate, LoadControl, LoadedModel, ModelError, ModelLimits};
+
+/// Blender のバックグラウンド変換が全体の進み具合に占める割合（残りは FBX の読み込み）。
+const CONVERT_SHARE: f32 = 0.35;
+
+/// 子プロセスの終了・取消の旗を見回る間隔。
+const POLL_INTERVAL: Duration = Duration::from_millis(50);
+
+/// 失敗時に stderr のログから拾う末尾の最大バイト数。
+const MAX_LOG_TAIL_BYTES: u64 = 4096;
+
+/// 失敗の理由として添える文字数の上限（ログが長大でも UI を壊さない）。
+const MAX_LOG_CHARS: usize = 400;
+
+/// Blender の中で FBX を書き出すスクリプト（引数は `-- <out.fbx>`）。
+const EXPORT_SCRIPT: &str = r#"import sys
+import bpy
+
+argv = sys.argv
+if "--" not in argv:
+    raise SystemExit("missing '--' separator before output FBX path")
+sep = argv.index("--")
+if sep + 1 >= len(argv):
+    raise SystemExit("missing output FBX path after '--'")
+out_path = argv[sep + 1]
+
+bpy.ops.export_scene.fbx(
+    filepath=out_path,
+    use_selection=False,
+    object_types={"EMPTY", "ARMATURE", "MESH"},
+    use_mesh_modifiers=True,
+    mesh_smooth_type="FACE",
+    add_leaf_bones=False,
+    bake_anim=True,
+    bake_anim_use_all_actions=True,
+    axis_forward="-Z",
+    axis_up="Y",
+    apply_scale_options="FBX_SCALE_ALL",
+    path_mode="AUTO",
+)
+"#;
+
+/// パスが `.blend` ファイルか（大文字・小文字を区別しない）。
+pub fn is_blend_path(path: &Path) -> bool {
+    path.extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("blend"))
+}
+
+/// パスがこのクレートで読める 3D モデル（`.fbx` または `.blend`）か（大文字・小文字を区別しない）。
+pub fn is_supported_model_path(path: &Path) -> bool {
+    path.extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("fbx") || e.eq_ignore_ascii_case("blend"))
+}
+
+/// 拡張子で `.fbx` と `.blend` を見分けてモデルを読む。
+pub fn load_model(path: &Path, limits: &ModelLimits) -> Result<LoadedModel, ModelError> {
+    load_model_with(path, limits, LoadControl::default())
+}
+
+/// `load_model` の、取り消しと進み具合の知らせつきのもの。
+pub fn load_model_with(
+    path: &Path,
+    limits: &ModelLimits,
+    control: LoadControl<'_>,
+) -> Result<LoadedModel, ModelError> {
+    if !is_blend_path(path) {
+        return load_fbx_with(path, limits, control);
+    }
+    let gate = Gate::new(control);
+    let temp = convert_to_temp_fbx(path, limits, &gate)?;
+    let outer_progress = control.progress;
+    let mapped = |fraction: f32| {
+        if let Some(cb) = outer_progress {
+            cb(CONVERT_SHARE + fraction.clamp(0.0, 1.0) * (1.0 - CONVERT_SHARE));
+        }
+    };
+    load_fbx_with(
+        temp.fbx_path(),
+        limits,
+        LoadControl {
+            cancel: control.cancel,
+            progress: Some(&mapped),
+        },
+    )
+}
+
+/// 変換済みの FBX を抱える一時フォルダ（`Drop` で丸ごと消す）。
+pub(crate) struct TempBlendFbx {
+    _dir: TempDir,
+    fbx: PathBuf,
+}
+
+impl TempBlendFbx {
+    pub(crate) fn fbx_path(&self) -> &Path {
+        &self.fbx
+    }
+}
+
+struct TempDir(PathBuf);
+
+impl TempDir {
+    fn create(prefix: &str) -> Result<TempDir, ModelError> {
+        static SEQ: AtomicU64 = AtomicU64::new(0);
+        let base = std::env::temp_dir();
+        let pid = std::process::id();
+        for _ in 0..32 {
+            let n = SEQ.fetch_add(1, Ordering::Relaxed);
+            let dir = base.join(format!("{prefix}-{pid}-{n}"));
+            let created = {
+                #[cfg(unix)]
+                {
+                    use std::os::unix::fs::DirBuilderExt;
+                    std::fs::DirBuilder::new().mode(0o700).create(&dir)
+                }
+                #[cfg(not(unix))]
+                {
+                    std::fs::create_dir(&dir)
+                }
+            };
+            match created {
+                Ok(()) => return Ok(TempDir(dir)),
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                Err(e) => return Err(ModelError::Io(e.to_string())),
+            }
+        }
+        Err(ModelError::Io(
+            "failed to create temporary directory".into(),
+        ))
+    }
+
+    fn path(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+/// 元の `.blend` を一時フォルダの `<stem>.fbx` に変換する（`Rig` の名前が元のファイル名になる）。
+pub(crate) fn convert_to_temp_fbx(
+    input: &Path,
+    limits: &ModelLimits,
+    gate: &Gate<'_>,
+) -> Result<TempBlendFbx, ModelError> {
+    gate.check()?;
+    gate.report(0.0);
+    let blender = find_blender().ok_or(ModelError::BlenderMissing)?;
+    convert_to_temp_fbx_with(&blender, input, limits, gate)
+}
+
+/// 使う Blender 実行ファイルを指定して変換する（試験からも直接呼ぶ）。
+pub fn convert_to_temp_fbx_with_exe(
+    blender: &Path,
+    input: &Path,
+    out_fbx: &Path,
+    limits: &ModelLimits,
+    control: LoadControl<'_>,
+) -> Result<(), ModelError> {
+    let gate = Gate::new(control);
+    let temp = TempDir::create("pigmentra-blend")?;
+    run_blender_export(blender, input, out_fbx, temp.path(), limits, &gate)
+}
+
+fn convert_to_temp_fbx_with(
+    blender: &Path,
+    input: &Path,
+    limits: &ModelLimits,
+    gate: &Gate<'_>,
+) -> Result<TempBlendFbx, ModelError> {
+    let temp = TempDir::create("pigmentra-blend")?;
+    let stem = safe_stem(input);
+    let out_fbx = temp.path().join(format!("{stem}.fbx"));
+    run_blender_export(blender, input, &out_fbx, temp.path(), limits, gate)?;
+    Ok(TempBlendFbx {
+        _dir: temp,
+        fbx: out_fbx,
+    })
+}
+
+fn safe_stem(path: &Path) -> String {
+    let raw = path
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let cleaned: String = raw
+        .chars()
+        .filter(|c| !matches!(c, '/' | '\\' | '\0'))
+        .collect();
+    let trimmed = cleaned.trim_matches(['.', ' ']);
+    if trimmed.is_empty() {
+        "model".into()
+    } else {
+        trimmed.to_owned()
+    }
+}
+
+/// Blender CLI の引数を組み立てる（`--disable-autoexec` は必ず入力 `.blend` より前に置く）。
+pub fn build_blender_args(input: &Path, script: &Path, out_fbx: &Path) -> Vec<std::ffi::OsString> {
+    vec![
+        "--background".into(),
+        "--disable-autoexec".into(),
+        "--factory-startup".into(),
+        "--python-exit-code".into(),
+        "1".into(),
+        input.as_os_str().to_owned(),
+        "--python".into(),
+        script.as_os_str().to_owned(),
+        "--".into(),
+        out_fbx.as_os_str().to_owned(),
+    ]
+}
+
+fn run_blender_export(
+    blender: &Path,
+    input: &Path,
+    out_fbx: &Path,
+    work_dir: &Path,
+    limits: &ModelLimits,
+    gate: &Gate<'_>,
+) -> Result<(), ModelError> {
+    gate.check()?;
+    let meta = std::fs::metadata(input).map_err(|e| ModelError::Io(e.to_string()))?;
+    if !meta.is_file() {
+        return Err(ModelError::Io("input path is not a file".into()));
+    }
+    if meta.len() > limits.max_file_bytes {
+        return Err(ModelError::FileTooLarge {
+            bytes: meta.len(),
+            limit: limits.max_file_bytes,
+        });
+    }
+
+    let script = work_dir.join("export_fbx.py");
+    std::fs::write(&script, EXPORT_SCRIPT.as_bytes()).map_err(|e| ModelError::Io(e.to_string()))?;
+    let log_path = work_dir.join("blender.log");
+    let log_file = std::fs::File::create(&log_path).map_err(|e| ModelError::Io(e.to_string()))?;
+
+    let mut cmd = Command::new(blender);
+    cmd.args(build_blender_args(input, &script, out_fbx))
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::from(log_file));
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+
+    gate.report(0.05);
+    let mut child = cmd.spawn().map_err(|e| {
+        if e.kind() == std::io::ErrorKind::NotFound {
+            ModelError::BlenderMissing
+        } else {
+            ModelError::BlendConvert(e.to_string())
+        }
+    })?;
+
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => break status,
+            Ok(None) => {
+                if gate.check().is_err() {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    return Err(ModelError::Cancelled);
+                }
+                std::thread::sleep(POLL_INTERVAL);
+            }
+            Err(e) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(ModelError::BlendConvert(e.to_string()));
+            }
+        }
+    };
+
+    if !status.success() {
+        let tail = read_log_tail(&log_path);
+        let detail = if tail.is_empty() {
+            format!("Blender exited with status {status}")
+        } else {
+            tail
+        };
+        return Err(ModelError::BlendConvert(detail));
+    }
+
+    let out_meta = std::fs::metadata(out_fbx).map_err(|_| {
+        let tail = read_log_tail(&log_path);
+        ModelError::BlendConvert(if tail.is_empty() {
+            "Blender did not produce an FBX file".into()
+        } else {
+            tail
+        })
+    })?;
+    if !out_meta.is_file() || out_meta.len() == 0 {
+        return Err(ModelError::BlendConvert(
+            "Blender produced an empty FBX file".into(),
+        ));
+    }
+    gate.report(CONVERT_SHARE);
+    Ok(())
+}
+
+fn read_log_tail(path: &Path) -> String {
+    let Ok(mut file) = std::fs::File::open(path) else {
+        return String::new();
+    };
+    let Ok(len) = file.metadata().map(|m| m.len()) else {
+        return String::new();
+    };
+    if len > MAX_LOG_TAIL_BYTES {
+        use std::io::Seek;
+        let _ = file.seek(std::io::SeekFrom::Start(len - MAX_LOG_TAIL_BYTES));
+    }
+    let mut buf = Vec::new();
+    let _ = file.take(MAX_LOG_TAIL_BYTES).read_to_end(&mut buf);
+    let text = String::from_utf8_lossy(&buf);
+    let trimmed = text.trim();
+    if trimmed.is_empty() {
+        return String::new();
+    }
+    let chars: Vec<char> = trimmed.chars().collect();
+    if chars.len() > MAX_LOG_CHARS {
+        chars[chars.len() - MAX_LOG_CHARS..].iter().collect()
+    } else {
+        trimmed.to_owned()
+    }
+}
+
+/// インストール済みの Blender 実行ファイルを探す。
+pub fn find_blender() -> Option<PathBuf> {
+    let override_path = std::env::var_os("PIGMENTRA_BLENDER");
+    let path_var = std::env::var_os("PATH");
+    let roots = default_search_roots();
+    find_blender_in(override_path.as_deref(), path_var.as_deref(), &roots)
+}
+
+fn is_executable_file(path: &Path) -> bool {
+    let Ok(meta) = std::fs::metadata(path) else {
+        return false;
+    };
+    if !meta.is_file() {
+        return false;
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        meta.permissions().mode() & 0o111 != 0
+    }
+    #[cfg(not(unix))]
+    {
+        true
+    }
+}
+
+/// `find_blender` の探索部分を切り出したもの（試験が環境変数に依存せず確かめられる）。
+pub fn find_blender_in(
+    override_path: Option<&std::ffi::OsStr>,
+    path_var: Option<&std::ffi::OsStr>,
+    install_roots: &[PathBuf],
+) -> Option<PathBuf> {
+    if let Some(raw) = override_path.filter(|v| !v.is_empty()) {
+        let candidate = PathBuf::from(raw);
+        return is_executable_file(&candidate).then_some(candidate);
+    }
+
+    let names: &[&str] = if cfg!(windows) {
+        &["blender.exe", "blender"]
+    } else {
+        &["blender"]
+    };
+    if let Some(paths) = path_var {
+        for dir in std::env::split_paths(paths) {
+            if dir.as_os_str().is_empty() {
+                continue;
+            }
+            for name in names {
+                let candidate = dir.join(name);
+                if is_executable_file(&candidate) {
+                    return Some(candidate);
+                }
+            }
+        }
+    }
+
+    let mut versioned: Vec<(Vec<u32>, PathBuf)> = Vec::new();
+    let mut fixed: Vec<PathBuf> = Vec::new();
+    for root in install_roots {
+        if is_executable_file(root) {
+            fixed.push(root.clone());
+            continue;
+        }
+        let Ok(entries) = std::fs::read_dir(root) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if !path.is_dir() {
+                continue;
+            }
+            let dir_name = entry.file_name().to_string_lossy().into_owned();
+            if let Some(rest) = dir_name.strip_prefix("Blender ") {
+                let exe = path.join(if cfg!(windows) {
+                    "blender.exe"
+                } else {
+                    "blender"
+                });
+                if is_executable_file(&exe) {
+                    versioned.push((parse_version(rest), exe));
+                }
+            }
+        }
+    }
+    versioned.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| b.1.cmp(&a.1)));
+    versioned.into_iter().map(|(_, p)| p).chain(fixed).next()
+}
+
+fn parse_version(s: &str) -> Vec<u32> {
+    s.split('.')
+        .map(|part| {
+            part.chars()
+                .take_while(|c| c.is_ascii_digit())
+                .collect::<String>()
+                .parse::<u32>()
+                .unwrap_or(0)
+        })
+        .collect()
+}
+
+fn default_search_roots() -> Vec<PathBuf> {
+    let mut roots = Vec::new();
+    #[cfg(windows)]
+    {
+        if let Some(pf) = std::env::var_os("ProgramFiles") {
+            roots.push(PathBuf::from(pf).join("Blender Foundation"));
+        }
+        if let Some(local) = std::env::var_os("LOCALAPPDATA") {
+            roots.push(
+                PathBuf::from(local)
+                    .join("Programs")
+                    .join("Blender Foundation"),
+            );
+        }
+        if let Some(pf86) = std::env::var_os("ProgramFiles(x86)") {
+            roots.push(
+                PathBuf::from(pf86)
+                    .join("Steam")
+                    .join("steamapps")
+                    .join("common")
+                    .join("Blender")
+                    .join("blender.exe"),
+            );
+        }
+    }
+    #[cfg(target_os = "macos")]
+    {
+        roots.push(PathBuf::from(
+            "/Applications/Blender.app/Contents/MacOS/Blender",
+        ));
+        if let Some(home) = std::env::var_os("HOME") {
+            roots.push(PathBuf::from(home).join("Applications/Blender.app/Contents/MacOS/Blender"));
+        }
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        roots.push(PathBuf::from("/usr/bin/blender"));
+        roots.push(PathBuf::from("/usr/local/bin/blender"));
+        roots.push(PathBuf::from("/snap/bin/blender"));
+    }
+    roots
+}

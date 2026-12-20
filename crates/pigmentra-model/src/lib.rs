@@ -1,5 +1,5 @@
 //! 3D モデルのファイルを読み、pigmentra-core のスキン（`pigmentra_core::skin::Rig`: 骨・メッシュ・UV・サブメッシュ・ウェイト・BlendShape）に
-//! する。今は FBX だけ（`fbx`。C の ufbx を使う）。
+//! する。FBX（`fbx`。C の ufbx を使う）と、インストール済みの Blender を裏で呼んで一時 FBX に変換する `.blend`（`blend`）に対応。
 //!
 //! - 読むだけ。元のファイルは書き換えない（読み込みの間も開くのは読むためだけ）。
 //! - 座標は Unity の FBX の読み込みと同じ: メートルに直し、右手系の Y が上（+Z が前）にそろえてから X を反転して左手系にし、
@@ -10,9 +10,11 @@
 //! - 読み込みは `LoadControl` で途中で取り消せ、進み具合を知らせる（取り消すと途中の物は捨て、何も返さない。区切りは `LoadControl` の説明）。
 //! - テイク（アニメのスタック）は名前と長さの一覧だけを読み込みで取り、ポーズはファイルを読み直して求める（`takes`）。
 
+pub mod blend;
 pub mod fbx;
 pub mod takes;
 
+pub use blend::{is_blend_path, is_supported_model_path, load_model, load_model_with};
 pub use fbx::{
     load_fbx, load_fbx_bytes, load_fbx_bytes_with, load_fbx_with, LoadControl, LoadReport,
     LoadedModel, ModelError, ModelLimits,
