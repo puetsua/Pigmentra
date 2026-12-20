@@ -1,68 +1,122 @@
-//! BIZ UDPGothic 本体で ClearType 向けの `symmetric_rendering` を切り、12 px（100%）の「8」などが欠けないことを確かめる。
+//! BIZ UDPGothic 本体で ClearType 向けの `symmetric_rendering` を切り、小サイズ（10〜12 px、100%）の「8」などが欠けないことを確かめる。
 
 use crate::common;
 use egui::epaint::text::{HintingTarget, SmoothHinting};
 use egui::{vec2, Color32, FontFamily, FontId, Pos2, Rect};
-use pigmentra_app::ui::fonts;
+use pigmentra_app::ui::{fonts, theme};
 
-#[test]
-fn biz_fonts_disable_symmetric_rendering_and_keep_eight_intact() {
-    let defs = fonts::definitions();
-    for name in [fonts::REGULAR_NAME, fonts::BOLD_NAME] {
-        let data = defs.font_data.get(name).expect("bundled font exists");
-        assert!(
-            matches!(
-                data.tweak.hinting_target,
-                HintingTarget::Smooth(SmoothHinting {
-                    symmetric_rendering: false,
-                    ..
-                })
-            ),
-            "{name} should disable symmetric_rendering"
+const BG: u8 = 0x18;
+const INK_THRESHOLD: u8 = 40;
+
+struct GlyphApp {
+    family: FontFamily,
+    size: f32,
+}
+
+impl eframe::App for GlyphApp {
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        ui.painter().rect_filled(
+            Rect::from_min_size(Pos2::ZERO, vec2(40.0, 28.0)),
+            0.0,
+            Color32::from_rgb(BG, BG, 0x1A),
+        );
+        ui.painter().text(
+            egui::pos2(8.0, 14.0),
+            egui::Align2::LEFT_CENTER,
+            "8",
+            FontId::new(self.size, self.family.clone()),
+            Color32::from_rgb(0xD9, 0xD9, 0xDC),
         );
     }
+}
 
-    // 100% (1.0x) 12 px で "8" を描き、上端から下端までの各行が途中で途切れていないことを確かめる。
+fn check_eight_glyph(family: FontFamily, size: f32, label: &str) {
+    let defs = fonts::definitions();
     let mut h = common::gpu_thread::builder()
         .with_size(vec2(40.0, 28.0))
         .with_pixels_per_point(1.0)
         .renderer(common::shared_gpu::renderer())
-        .build_ui(move |ui| {
-            let id = egui::Id::new("fonts_set");
-            if !ui.ctx().data(|d| d.get_temp::<bool>(id)).unwrap_or(false) {
-                ui.ctx().set_fonts(defs.clone());
-                ui.ctx().data_mut(|d| d.insert_temp(id, true));
-                ui.ctx().request_repaint();
-                return;
-            }
-            ui.painter().rect_filled(
-                Rect::from_min_size(Pos2::ZERO, vec2(40.0, 28.0)),
-                0.0,
-                Color32::from_rgb(0x18, 0x18, 0x1A),
-            );
-            ui.painter().text(
-                egui::pos2(8.0, 14.0),
-                egui::Align2::LEFT_CENTER,
-                "8",
-                FontId::new(12.0, FontFamily::Proportional),
-                Color32::from_rgb(0xD9, 0xD9, 0xDC),
-            );
+        .build_eframe(move |cc| {
+            cc.egui_ctx.set_fonts(defs);
+            GlyphApp { family, size }
         });
     h.run();
     let img = h.render().unwrap();
-    let rows: Vec<u8> = (0..img.height())
+
+    let row_peaks: Vec<u8> = (0..img.height())
         .map(|y| {
             (0..img.width())
                 .map(|x| img.get_pixel(x, y)[0])
                 .max()
                 .unwrap()
         })
-        .filter(|&luma| luma > 40)
         .collect();
-    assert!(rows.len() >= 8, "expected full glyph height, got {rows:?}");
-    let min_row = *rows.iter().min().unwrap();
+    let first = row_peaks
+        .iter()
+        .position(|&p| p > INK_THRESHOLD)
+        .unwrap_or_else(|| panic!("{label}: glyph '8' rendered blank"));
+    let last = row_peaks.iter().rposition(|&p| p > INK_THRESHOLD).unwrap();
+    let height = last - first + 1;
+    let min_height = if size >= 12.0 { 8 } else { 6 };
     assert!(
-        min_row >= 120,
-        "glyph '8' has a broken/dim row (min peak {min_row}): {rows:?}"
+        height >= min_height,
+        "{label}: expected height >= {min_height}, got {height}"
     );
+
+    // 途中の欠落（暗い行）を許さないよう、上端〜下端の全行をフィルタせず検査する。
+    for (y, &peak) in row_peaks.iter().enumerate().take(last + 1).skip(first) {
+        assert!(
+            peak >= 110,
+            "{label}: row {y} (span {first}..={last}) is broken/dim (peak {peak}): {:?}",
+            &row_peaks[first..=last]
+        );
+    }
+
+    // 水平の左右両側（左の線・右の線）が揃って描かれていることも確かめる。
+    let (mut x_min, mut x_max) = (img.width(), 0u32);
+    for y in first as u32..=last as u32 {
+        for x in 0..img.width() {
+            if img.get_pixel(x, y)[0] > INK_THRESHOLD {
+                x_min = x_min.min(x);
+                x_max = x_max.max(x);
+            }
+        }
+    }
+    let width = x_max - x_min + 1;
+    let mid = x_min + width / 2;
+    for y in (first as u32 + 1)..last as u32 {
+        let left_peak = (x_min..mid)
+            .map(|x| img.get_pixel(x, y)[0])
+            .max()
+            .unwrap_or(0);
+        let right_peak = (mid..=x_max)
+            .map(|x| img.get_pixel(x, y)[0])
+            .max()
+            .unwrap_or(0);
+        assert!(
+            left_peak >= 85 && right_peak >= 85,
+            "{label}: row {y} (x={x_min}..={x_max}, mid={mid}) is missing left or right stroke (left={left_peak}, right={right_peak})"
+        );
+    }
+}
+
+#[test]
+fn biz_fonts_disable_symmetric_rendering_and_keep_eight_intact() {
+    let defs = fonts::definitions();
+    for name in [fonts::REGULAR_NAME, fonts::BOLD_NAME] {
+        let data = defs.font_data.get(name).expect("bundled font exists");
+        assert_eq!(
+            data.tweak.hinting_target,
+            HintingTarget::Smooth(SmoothHinting {
+                light: false,
+                symmetric_rendering: false,
+                preserve_linear_metrics: true,
+            }),
+            "{name} should disable symmetric_rendering while keeping other SmoothHinting defaults"
+        );
+    }
+
+    check_eight_glyph(FontFamily::Proportional, 12.0, "regular-12");
+    check_eight_glyph(FontFamily::Proportional, 10.0, "regular-10");
+    check_eight_glyph(FontFamily::Name(theme::BOLD.into()), 12.0, "bold-12");
 }

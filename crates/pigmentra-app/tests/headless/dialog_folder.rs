@@ -12,7 +12,7 @@ fn make_dir(root: &std::path::Path, name: &str) -> std::path::PathBuf {
 }
 
 #[test]
-fn save_dialog_starts_in_loaded_model_folder_for_unsaved_project() {
+fn headless_save_dialog_starts_in_loaded_model_folder_for_unsaved_project() {
     let root = crate::common::tmp::test_dir("dialog-model-folder");
     let model_dir = make_dir(&root, "models");
     let remembered_dir = make_dir(&root, "remembered");
@@ -21,10 +21,20 @@ fn save_dialog_starts_in_loaded_model_folder_for_unsaved_project() {
     let preferred_dir = make_dir(&root, "preferred");
 
     let mut s = AppState::new(64, 64);
-    s.places.remember(Place::Project, &remembered_dir);
     s.np.model_file = Some(model_dir.join("avatar.fbx"));
 
-    // 未保存 + モデルあり: Save はモデルのフォルダ、Open は記憶したフォルダのまま
+    // 記憶したフォルダがまだ無いとき: Save はモデルのフォルダ、Open はモデルのフォルダを使わず書類のフォルダへ落ちる
+    assert_eq!(
+        start_folder_with(&s, Place::Project, Rule::Save, Some(&docs_dir)),
+        Some(model_dir.clone())
+    );
+    assert_eq!(
+        start_folder_with(&s, Place::Project, Rule::Open, Some(&docs_dir)),
+        Some(docs_dir.clone())
+    );
+
+    // 記憶したフォルダがあるとき: Save はモデルのフォルダ、Open は記憶したフォルダを優先
+    s.places.remember(Place::Project, &remembered_dir);
     assert_eq!(
         start_folder_with(&s, Place::Project, Rule::Save, Some(&docs_dir)),
         Some(model_dir.clone())
@@ -40,6 +50,10 @@ fn save_dialog_starts_in_loaded_model_folder_for_unsaved_project() {
         start_folder_with(&s, Place::Project, Rule::Save, Some(&docs_dir)),
         Some(remembered_dir.clone())
     );
+
+    // 親の無い相対のファイル名は無視する
+    s.np.model_file = Some(std::path::PathBuf::from("avatar.fbx"));
+    assert_eq!(s.model_folder(), None);
 
     // ネットワークのパスは参照しない
     s.np.model_file = Some(std::path::PathBuf::from(r"\\server\share\avatar.fbx"));
