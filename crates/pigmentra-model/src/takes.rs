@@ -203,7 +203,13 @@ pub fn evaluate_take_with(
     let gate = Gate::new(control);
     gate.check()?;
     gate.report(0.0);
-    let data = read_file(path, limits, &gate)?;
+    let _blend_temp = if crate::blend::is_blend_path(path) {
+        Some(crate::blend::convert_to_temp_fbx(path, limits, &gate)?)
+    } else {
+        None
+    };
+    let read_path = _blend_temp.as_ref().map_or(path, |t| t.fbx_path());
+    let data = read_file(read_path, limits, &gate)?;
     evaluate_with_gate(&data, takes, take, frame, limits, &gate)
 }
 

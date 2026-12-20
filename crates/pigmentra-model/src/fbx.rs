@@ -57,6 +57,10 @@ pub enum ModelError {
     FileTooLarge { bytes: u64, limit: u64 },
     /// ufbx が断った（壊れている・メモリの上限・深すぎる）。
     Parse(String),
+    /// `.blend` を変換する Blender が見つからない。
+    BlenderMissing,
+    /// Blender による `.blend` → FBX 変換が失敗した。
+    BlendConvert(String),
     /// 描ける三角形のメッシュが無い。
     NoMesh,
     /// スキンの確かめ（予算を含む）で断った。
@@ -80,6 +84,12 @@ impl std::fmt::Display for ModelError {
                 *limit as f64 / 1048576.0
             ),
             ModelError::Parse(e) => write!(f, "FBX として読めません: {e}"),
+            ModelError::BlenderMissing => f.write_str(
+                "Blender が見つかりません。Blender を入れるか PIGMENTRA_BLENDER を設定してください",
+            ),
+            ModelError::BlendConvert(e) => {
+                write!(f, "Blender で .blend を変換できませんでした: {e}")
+            }
             ModelError::NoMesh => f.write_str("三角形のメッシュがありません"),
             ModelError::Rig(e) => e.fmt(f),
             ModelError::Cancelled => f.write_str("取り消しました"),

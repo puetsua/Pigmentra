@@ -28,6 +28,13 @@ pub(super) const ALLOWED: &[Allow] = &[
         count: Exactly(1),
         why: "ビルドのときに git でリビジョンを読む（手元のプロセスだけ。アプリには入らない）",
     },
+    // .blend を開くときだけ、利用者の Blender を裏で起動して一時 FBX に変換する（通信しない）
+    Allow {
+        file: "crates/pigmentra-model/src/blend.rs",
+        mark: "Command::new",
+        count: Exactly(1),
+        why: ".blend を開くとき、インストール済みの Blender を --background --disable-autoexec で起動し一時 FBX を書き出す（ローカル変換のみ）",
+    },
     // 更新の確認（利用者が選んだときだけ。聞くまで通信しない）
     Allow {
         file: "crates/pigmentra-app/src/update/http.rs",

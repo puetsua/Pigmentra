@@ -1300,7 +1300,12 @@ impl PigmentraApp {
                 let lang = self.state.lang;
                 if let Some(path) = crate::dialog::file(&self.state, Place::Model)
                     .set_title(lang.t("app-choose-a-model"))
+                    .add_filter(
+                        lang.t("app-3d-model-filter"),
+                        &["fbx", "FBX", "blend", "BLEND"],
+                    )
                     .add_filter("FBX", &["fbx", "FBX"])
+                    .add_filter("Blender", &["blend", "BLEND"])
                     .pick_file()
                 {
                     self.state.note_file_chosen(Place::Model, &path);
@@ -1336,7 +1341,12 @@ impl PigmentraApp {
                 let lang = self.state.lang;
                 if let Some(path) = crate::dialog::file(&self.state, Place::Model)
                     .set_title(lang.t("app-open-fbx-in-the-3d"))
+                    .add_filter(
+                        lang.t("app-3d-model-filter"),
+                        &["fbx", "FBX", "blend", "BLEND"],
+                    )
                     .add_filter("FBX", &["fbx", "FBX"])
+                    .add_filter("Blender", &["blend", "BLEND"])
                     .pick_file()
                 {
                     self.state.note_file_chosen(Place::Model, &path);
@@ -1778,9 +1788,9 @@ impl PigmentraApp {
                 .and_then(|e| e.to_str())
                 .is_some_and(|e| exts.iter().any(|x| e.eq_ignore_ascii_case(x)))
         };
-        // ほかの受け口があるファイル（FBX・.pgsmart・ブラシのファイル・ほかの所が受ける PNG）
+        // ほかの受け口があるファイル（FBX・.blend・.pgsmart・ブラシのファイル・ほかの所が受ける PNG）
         let elsewhere = |p: &std::path::Path| {
-            has_ext(p, &["fbx", "pgsmart"])
+            has_ext(p, &["fbx", "blend", "pgsmart"])
                 || (crate::brushes::import::is_brush_file(p) && !is_png(p))
                 || (is_png(p) && png_taken)
         };
