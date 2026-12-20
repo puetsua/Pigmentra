@@ -225,7 +225,7 @@ fn find_blender_prefers_override_then_path_then_newest_version() {
     );
     // Fixed entry is returned when no versioned directory matches.
     assert_eq!(
-        find_blender_in(None, None, &[fixed_exe.clone()]),
+        find_blender_in(None, None, std::slice::from_ref(&fixed_exe)),
         Some(fixed_exe)
     );
 

@@ -24,7 +24,7 @@ const CONVERT_SHARE: f32 = 0.35;
 /// 子プロセスの終了・取消の旗を見回る間隔。
 const POLL_INTERVAL: Duration = Duration::from_millis(50);
 
-/// 失敗時に stderr のログから拾う末尾の最大バイト数。
+/// 失敗時に stdout/stderr のログから拾う末尾の最大バイト数。
 const MAX_LOG_TAIL_BYTES: u64 = 4096;
 
 /// 失敗の理由として添える文字数の上限（ログが長大でも UI を壊さない）。
