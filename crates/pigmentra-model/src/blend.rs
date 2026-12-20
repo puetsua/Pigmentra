@@ -1,11 +1,15 @@
 //! Blender（`.blend`）ファイルを、インストール済みの Blender を裏で起動して一時 FBX に変換してから読む（Unity と同じ方式）。
 //!
-//! - セキュリティ: `--disable-autoexec` を入力の `.blend` より**前**に置き、ファイル内の自動実行スクリプトを動かさない。
+//! - セキュリティ: `--disable-autoexec` を渡しつつ、入力 `.blend` と出力 `.fbx` はどちらも `--` の**後ろ**へ置き、スクリプト内で
+//!   `bpy.ops.wm.open_mainfile(..., load_ui=False, use_scripts=False)` を呼ぶ。壊れた `.blend` で Blender が既定のキューブへ
+//!   黙ってフォールバックして終了コード 0 を返す問題や、`-` 始まりの相対パスがオプション扱いされる問題を防ぐ。
 //! - 安定性: `--factory-startup` と `--python-exit-code 1` で、利用者のアドオンや既定のシーン設定に左右されず、失敗を確実に返す。
-//! - 掃除: 変換スクリプト・一時 FBX・stderr のログは一時フォルダに置き、`TempDir` の `Drop` で必ず消す。元の `.blend` は書き換えない。
+//! - 掃除: 変換スクリプト・一時 FBX・stdout/stderr のログはランダム名の一時フォルダに置き、`TempDir` の `Drop` で必ず消す。元の `.blend` は書き換えない。
 //! - 進み具合と取消: 変換中も `LoadControl::cancel` を 50 ms ごとに確認し、取り消されたら子プロセスを止めて `ModelError::Cancelled` を返す。
 //! - Blender の探索: `PIGMENTRA_BLENDER`（設定されていればそれだけを使う）→ `PATH` → OS の一般的なインストール先（Blender の新しい版を優先）。
 
+use std::collections::hash_map::RandomState;
+use std::hash::{BuildHasher, Hasher};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -26,18 +30,20 @@ const MAX_LOG_TAIL_BYTES: u64 = 4096;
 /// 失敗の理由として添える文字数の上限（ログが長大でも UI を壊さない）。
 const MAX_LOG_CHARS: usize = 400;
 
-/// Blender の中で FBX を書き出すスクリプト（引数は `-- <out.fbx>`）。
+/// Blender の中で `.blend` を開いて FBX を書き出すスクリプト（引数は `-- <in.blend> <out.fbx>`）。
 const EXPORT_SCRIPT: &str = r#"import sys
 import bpy
 
 argv = sys.argv
 if "--" not in argv:
-    raise SystemExit("missing '--' separator before output FBX path")
+    raise SystemExit("missing '--' separator before model paths")
 sep = argv.index("--")
-if sep + 1 >= len(argv):
-    raise SystemExit("missing output FBX path after '--'")
-out_path = argv[sep + 1]
+if sep + 2 >= len(argv):
+    raise SystemExit("missing input .blend or output .fbx path after '--'")
+in_path = argv[sep + 1]
+out_path = argv[sep + 2]
 
+bpy.ops.wm.open_mainfile(filepath=in_path, load_ui=False, use_scripts=False)
 bpy.ops.export_scene.fbx(
     filepath=out_path,
     use_selection=False,
@@ -50,7 +56,7 @@ bpy.ops.export_scene.fbx(
     axis_forward="-Z",
     axis_up="Y",
     apply_scale_options="FBX_SCALE_ALL",
-    path_mode="AUTO",
+    path_mode="STRIP",
 )
 "#;
 
@@ -119,7 +125,11 @@ impl TempDir {
         let pid = std::process::id();
         for _ in 0..32 {
             let n = SEQ.fetch_add(1, Ordering::Relaxed);
-            let dir = base.join(format!("{prefix}-{pid}-{n}"));
+            let mut hasher = RandomState::new().build_hasher();
+            hasher.write_u32(pid);
+            hasher.write_u64(n);
+            let rand = hasher.finish();
+            let dir = base.join(format!("{prefix}-{pid}-{rand:016x}-{n}"));
             let created = {
                 #[cfg(unix)]
                 {
@@ -165,7 +175,7 @@ pub(crate) fn convert_to_temp_fbx(
     convert_to_temp_fbx_with(&blender, input, limits, gate)
 }
 
-/// 使う Blender 実行ファイルを指定して変換する（試験からも直接呼ぶ）。
+/// 使う Blender 実行ファイルを指定して変換する（`out_fbx` はまだ存在しないパスを渡す。試験からも直接呼ぶ）。
 pub fn convert_to_temp_fbx_with_exe(
     blender: &Path,
     input: &Path,
@@ -211,7 +221,7 @@ fn safe_stem(path: &Path) -> String {
     }
 }
 
-/// Blender CLI の引数を組み立てる（`--disable-autoexec` は必ず入力 `.blend` より前に置く）。
+/// Blender CLI の引数を組み立てる（`--disable-autoexec` を渡し、入力・出力パスは `--` の後ろへ置く）。
 pub fn build_blender_args(input: &Path, script: &Path, out_fbx: &Path) -> Vec<std::ffi::OsString> {
     vec![
         "--background".into(),
@@ -219,10 +229,10 @@ pub fn build_blender_args(input: &Path, script: &Path, out_fbx: &Path) -> Vec<st
         "--factory-startup".into(),
         "--python-exit-code".into(),
         "1".into(),
-        input.as_os_str().to_owned(),
         "--python".into(),
         script.as_os_str().to_owned(),
         "--".into(),
+        input.as_os_str().to_owned(),
         out_fbx.as_os_str().to_owned(),
     ]
 }
@@ -246,16 +256,23 @@ fn run_blender_export(
             limit: limits.max_file_bytes,
         });
     }
+    if std::fs::symlink_metadata(out_fbx).is_ok() {
+        return Err(ModelError::Io("output FBX path already exists".into()));
+    }
+    let abs_input = std::path::absolute(input).unwrap_or_else(|_| input.to_path_buf());
 
     let script = work_dir.join("export_fbx.py");
     std::fs::write(&script, EXPORT_SCRIPT.as_bytes()).map_err(|e| ModelError::Io(e.to_string()))?;
     let log_path = work_dir.join("blender.log");
     let log_file = std::fs::File::create(&log_path).map_err(|e| ModelError::Io(e.to_string()))?;
+    let stdout_file = log_file
+        .try_clone()
+        .map_err(|e| ModelError::Io(e.to_string()))?;
 
     let mut cmd = Command::new(blender);
-    cmd.args(build_blender_args(input, &script, out_fbx))
+    cmd.args(build_blender_args(&abs_input, &script, out_fbx))
         .stdin(Stdio::null())
-        .stdout(Stdio::null())
+        .stdout(Stdio::from(stdout_file))
         .stderr(Stdio::from(log_file));
     #[cfg(windows)]
     {
@@ -326,23 +343,61 @@ fn read_log_tail(path: &Path) -> String {
     let Ok(len) = file.metadata().map(|m| m.len()) else {
         return String::new();
     };
-    if len > MAX_LOG_TAIL_BYTES {
+    let truncated = len > MAX_LOG_TAIL_BYTES;
+    if truncated {
         use std::io::Seek;
         let _ = file.seek(std::io::SeekFrom::Start(len - MAX_LOG_TAIL_BYTES));
     }
     let mut buf = Vec::new();
     let _ = file.take(MAX_LOG_TAIL_BYTES).read_to_end(&mut buf);
-    let text = String::from_utf8_lossy(&buf);
-    let trimmed = text.trim();
-    if trimmed.is_empty() {
+    let mut start = 0usize;
+    if truncated {
+        while start < buf.len() && start < 3 && (buf[start] & 0xC0) == 0x80 {
+            start += 1;
+        }
+    }
+    let text = String::from_utf8_lossy(&buf[start..]);
+    let cleaned = sanitize_log_text(&text);
+    if cleaned.is_empty() {
         return String::new();
     }
-    let chars: Vec<char> = trimmed.chars().collect();
+    let chars: Vec<char> = cleaned.chars().collect();
     if chars.len() > MAX_LOG_CHARS {
         chars[chars.len() - MAX_LOG_CHARS..].iter().collect()
     } else {
-        trimmed.to_owned()
+        cleaned
     }
+}
+
+fn sanitize_log_text(raw: &str) -> String {
+    let mut out = String::with_capacity(raw.len());
+    let mut chars = raw.chars().peekable();
+    let mut pending_space = false;
+    while let Some(c) = chars.next() {
+        if c == '\x1b' {
+            if chars.peek() == Some(&'[') {
+                chars.next();
+                for esc in chars.by_ref() {
+                    if ('@'..='~').contains(&esc) {
+                        break;
+                    }
+                }
+            }
+            continue;
+        }
+        if c.is_control() || c.is_whitespace() {
+            if !out.is_empty() {
+                pending_space = true;
+            }
+            continue;
+        }
+        if pending_space {
+            out.push(' ');
+            pending_space = false;
+        }
+        out.push(c);
+    }
+    out
 }
 
 /// インストール済みの Blender 実行ファイルを探す。
@@ -417,7 +472,12 @@ pub fn find_blender_in(
                 continue;
             }
             let dir_name = entry.file_name().to_string_lossy().into_owned();
-            if let Some(rest) = dir_name.strip_prefix("Blender ") {
+            let prefix_matches = dir_name
+                .as_bytes()
+                .get(..8)
+                .is_some_and(|p| p.eq_ignore_ascii_case(b"blender "));
+            if prefix_matches {
+                let rest = &dir_name[8..];
                 let exe = path.join(if cfg!(windows) {
                     "blender.exe"
                 } else {

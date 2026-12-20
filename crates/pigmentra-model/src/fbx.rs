@@ -85,9 +85,11 @@ impl std::fmt::Display for ModelError {
             ),
             ModelError::Parse(e) => write!(f, "FBX として読めません: {e}"),
             ModelError::BlenderMissing => f.write_str(
-                "Blender が見つかりません（Blender を入れるか PIGMENTRA_BLENDER を設定してください）",
+                "Blender が見つかりません。Blender を入れるか PIGMENTRA_BLENDER を設定してください",
             ),
-            ModelError::BlendConvert(e) => write!(f, "Blender で .blend を変換できませんでした: {e}"),
+            ModelError::BlendConvert(e) => {
+                write!(f, "Blender で .blend を変換できませんでした: {e}")
+            }
             ModelError::NoMesh => f.write_str("三角形のメッシュがありません"),
             ModelError::Rig(e) => e.fmt(f),
             ModelError::Cancelled => f.write_str("取り消しました"),
