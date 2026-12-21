@@ -55,10 +55,11 @@ fn is_beta_label(text: &str) -> bool {
 
 /// 「について」の知らせ。試験版には、版のあとに試験版の印を付ける（正式版は製品名と版だけ）。
 pub fn about_text(lang: Lang, version: &str) -> String {
+    let app = lang.app_name();
     if is_beta_label(version) {
-        format!("Pigmentra {version}{}", lang.t("usage-beta"))
+        format!("{app} {version}{}", lang.t("usage-beta"))
     } else {
-        format!("Pigmentra {version}")
+        format!("{app} {version}")
     }
 }
 

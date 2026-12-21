@@ -147,20 +147,18 @@ class Targets(unittest.TestCase):
         self.assertEqual(self.names(config, set()), [WINDOWS])
         self.assertEqual(self.names(config, {'linux'}), [WINDOWS, LINUX])
         self.assertEqual(self.names(config, {'linux_arm'}), [WINDOWS, LINUX_ARM])
-        self.assertEqual(self.names(config, {'macos'}), [WINDOWS, MACOS])
-        self.assertEqual(self.names(config, {'linux', 'linux_arm', 'macos'}), [WINDOWS, LINUX, LINUX_ARM, MACOS])
+        self.assertEqual(self.names(config, {'linux', 'linux_arm'}), [WINDOWS, LINUX, LINUX_ARM])
 
-    def test_linux_linux_arm_and_macos_are_on_unless_the_release_turns_them_off(self):
+    def test_linux_and_linux_arm_are_on_unless_the_release_turns_them_off(self):
         config = dist.load_targets()
-        # 入力が無いとき（PR の CI）は、入力の既定が入の対象（Linux・Linux の ARM・macOS）までビルドする
-        self.assertEqual(dist.default_inputs(config), {'linux', 'linux_arm', 'macos'})
-        self.assertEqual(self.names(config, dist.resolve_inputs(config, [])), [WINDOWS, LINUX, LINUX_ARM, MACOS])
+        # 入力が無いとき（PR の CI）は、入力の既定が入の対象（Linux・Linux の ARM）までビルドする
+        self.assertEqual(dist.default_inputs(config), {'linux', 'linux_arm'})
+        self.assertEqual(self.names(config, dist.resolve_inputs(config, [])), [WINDOWS, LINUX, LINUX_ARM])
         # 配布の入力: false で外す。言わなかった入力は既定（入）のまま。Linux の x86_64 と ARM は別々に切れる
-        self.assertEqual(self.names(config, dist.resolve_inputs(config, ['linux=false', 'macos=true'])), [WINDOWS, LINUX_ARM, MACOS])
-        self.assertEqual(self.names(config, dist.resolve_inputs(config, ['linux_arm=false'])), [WINDOWS, LINUX, MACOS])
-        self.assertEqual(self.names(config, dist.resolve_inputs(config, ['linux=false', 'linux_arm=false', 'macos=false'])), [WINDOWS])
-        self.assertEqual(self.names(config, dist.resolve_inputs(config, ['macos=false'])), [WINDOWS, LINUX, LINUX_ARM])
-        self.assertEqual(self.names(config, dist.resolve_inputs(config, ['linux=true'])), [WINDOWS, LINUX, LINUX_ARM, MACOS])
+        self.assertEqual(self.names(config, dist.resolve_inputs(config, ['linux=false'])), [WINDOWS, LINUX_ARM])
+        self.assertEqual(self.names(config, dist.resolve_inputs(config, ['linux_arm=false'])), [WINDOWS, LINUX])
+        self.assertEqual(self.names(config, dist.resolve_inputs(config, ['linux=false', 'linux_arm=false'])), [WINDOWS])
+        self.assertEqual(self.names(config, dist.resolve_inputs(config, ['linux=true'])), [WINDOWS, LINUX, LINUX_ARM])
 
     def test_an_input_without_a_default_is_off_unless_turned_on(self):
         # 今の一覧には既定が切の入力が無い。default の無い対象の扱い（PR の CI ではビルドせず、入力が true のときだけ足す）は合成した一覧で確かめる
@@ -179,28 +177,35 @@ class Targets(unittest.TestCase):
             {'os': 'windows-latest', 'target': WINDOWS, 'installer': True},
             {'os': 'ubuntu-22.04', 'target': LINUX, 'installer': False},
             {'os': 'ubuntu-22.04-arm', 'target': LINUX_ARM, 'installer': False, 'experimental': True},
+        ]})
+        # 試作と Linux を外した配布の matrix は Windows だけ
+        self.assertEqual(dist.plan(config, dist.resolve_inputs(config, ['linux=false', 'linux_arm=false'])),
+                         {'include': [{'os': 'windows-latest', 'target': WINDOWS, 'installer': True}]})
+        # rust_targets / timeout_minutes の受け渡しは合成した一覧で確かめる
+        synthetic = {'targets': [
+            {'target': WINDOWS, 'os': 'windows-latest', 'installer': True, 'input': None},
+            {'target': MACOS, 'os': 'macos-14', 'installer': False, 'input': 'extra', 'default': True,
+             'experimental': True, 'timeout_minutes': 90, 'rust_targets': 'aarch64-apple-darwin x86_64-apple-darwin'},
+        ]}
+        self.assertEqual(dist.plan(synthetic, {'extra'}), {'include': [
+            {'os': 'windows-latest', 'target': WINDOWS, 'installer': True},
             {'os': 'macos-14', 'target': MACOS, 'installer': False,
              'rust_targets': 'aarch64-apple-darwin x86_64-apple-darwin', 'experimental': True, 'timeout': 90},
         ]})
-        # 試作の 2 つと Linux を外した配布の matrix は Windows だけ（Rust のターゲットの項目も無い）
-        self.assertEqual(dist.plan(config, dist.resolve_inputs(config, ['linux=false', 'linux_arm=false', 'macos=false'])),
-                         {'include': [{'os': 'windows-latest', 'target': WINDOWS, 'installer': True}]})
 
-    def test_only_the_arm_linux_and_macos_are_experimental_and_only_macos_has_the_longer_time_limit(self):
+    def test_only_the_arm_linux_is_experimental(self):
         config = dist.load_targets()
-        self.assertEqual(dist.experimental_targets(config), {LINUX_ARM, MACOS})
+        self.assertEqual(dist.experimental_targets(config), {LINUX_ARM})
         self.assertEqual(dist.experimental_targets(config, [WINDOWS, LINUX]), set())
         self.assertEqual(dist.experimental_targets(config, [WINDOWS, LINUX, LINUX_ARM]), {LINUX_ARM})
-        self.assertEqual(dist.experimental_targets(config, [WINDOWS, MACOS]), {MACOS})
         matrix = dist.plan(config, dist.resolve_inputs(config, []))
         by_target = {item['target']: item for item in matrix['include']}
-        # Windows・Linux（x86_64）は試作でも時間の指定もなく（今までどおり）、Linux の ARM は試作（時間は既定）、macOS は試作で 90 分
+        # Windows・Linux（x86_64）は試作でも時間の指定もなく（今までどおり）、Linux の ARM は試作（時間は既定）
         for target in (WINDOWS, LINUX):
             self.assertNotIn('experimental', by_target[target])
             self.assertNotIn('timeout', by_target[target])
         self.assertEqual(by_target[LINUX_ARM]['experimental'], True)
         self.assertNotIn('timeout', by_target[LINUX_ARM])
-        self.assertEqual((by_target[MACOS]['experimental'], by_target[MACOS]['timeout']), (True, 90))
 
     def test_the_artifact_pattern_keeps_only_the_planned_targets(self):
         self.assertEqual(dist.artifact_pattern(TREE, [WINDOWS]), f'dist-{TREE}-{WINDOWS}')
@@ -220,15 +225,16 @@ class Targets(unittest.TestCase):
     def test_plan_command_writes_the_matrix_the_targets_and_the_tree(self):
         with tempfile.TemporaryDirectory() as d:
             output = Path(d) / 'out'
-            for items, expected in (([], f'{WINDOWS},{LINUX},{LINUX_ARM},{MACOS}'), (['macos=false'], f'{WINDOWS},{LINUX},{LINUX_ARM}'),
-                                    (['linux=false', 'linux_arm=false', 'macos=false'], WINDOWS), (['linux=false', 'linux_arm=false'], f'{WINDOWS},{MACOS}'),
-                                    (['linux_arm=false'], f'{WINDOWS},{LINUX},{MACOS}')):
+            for items, expected in (([], f'{WINDOWS},{LINUX},{LINUX_ARM}'),
+                                    (['linux=false', 'linux_arm=false'], WINDOWS),
+                                    (['linux=false'], f'{WINDOWS},{LINUX_ARM}'),
+                                    (['linux_arm=false'], f'{WINDOWS},{LINUX}')):
                 output.write_text('')
                 with unittest.mock.patch.dict(os.environ, {'GITHUB_OUTPUT': str(output)}):
                     dist.cmd_plan(type('A', (), {'input': items})())
                 lines = dict(line.split('=', 1) for line in output.read_text().splitlines())
                 self.assertEqual(lines['targets'], expected)
-                self.assertEqual(lines['experimental'], ','.join(t for t in expected.split(',') if t in (LINUX_ARM, MACOS)))
+                self.assertEqual(lines['experimental'], ','.join(t for t in expected.split(',') if t == LINUX_ARM))
                 self.assertEqual(lines['pattern'], dist.artifact_pattern(lines['tree'], expected.split(',')))
                 self.assertEqual(json.loads(lines['matrix'])['include'][-1]['target'], expected.split(',')[-1])
                 self.assertEqual(len(lines['tree']), 40)
@@ -770,7 +776,7 @@ class CiOk(Scratch):
                 return {'total_count': len(jobs), 'jobs': [{'name': n, 'conclusion': c} for n, c in jobs]}
             raise AssertionError(path)
 
-    MAC_JOB = Find.MAC_JOB
+    ARM_JOB = '配る物のビルド / 配る物のビルド（aarch64-unknown-linux-gnu）'
     WINDOWS_JOB = Find.WINDOWS_JOB
 
     def gh(self, **kwargs):
@@ -779,7 +785,7 @@ class CiOk(Scratch):
         return gh
 
     def test_a_successful_run_is_ok_and_a_missing_one_is_not(self):
-        code, out, _ = self.run_command(self.gh(jobs=[(self.WINDOWS_JOB, 'success'), (self.MAC_JOB, 'success')]))
+        code, out, _ = self.run_command(self.gh(jobs=[(self.WINDOWS_JOB, 'success'), (self.ARM_JOB, 'success')]))
         self.assertEqual(code, 0)
         self.assertIn('成功しています', out)
         code, _, err = self.run_command(self.Listing())
@@ -788,15 +794,15 @@ class CiOk(Scratch):
 
     def test_only_the_experimental_job_failing_still_counts_as_passed(self):
         for conclusion in ('failure', 'success'):
-            code, out, _ = self.run_command(self.gh(conclusion=conclusion, jobs=[(self.WINDOWS_JOB, 'success'), (self.MAC_JOB, 'failure')]))
+            code, out, _ = self.run_command(self.gh(conclusion=conclusion, jobs=[(self.WINDOWS_JOB, 'success'), (self.ARM_JOB, 'failure')]))
             self.assertEqual(code, 0, conclusion)
             self.assertIn('試作の対象の失敗は数えていない', out)
 
     def test_any_other_failure_or_an_unfinished_run_is_not_ok(self):
         for name, kwargs in {
-            'windows failed': dict(conclusion='failure', jobs=[(self.WINDOWS_JOB, 'failure'), (self.MAC_JOB, 'success')]),
-            'both failed': dict(conclusion='failure', jobs=[(self.WINDOWS_JOB, 'failure'), (self.MAC_JOB, 'failure')]),
-            'a test job failed': dict(conclusion='failure', jobs=[('linux', 'failure'), (self.MAC_JOB, 'failure')]),
+            'windows failed': dict(conclusion='failure', jobs=[(self.WINDOWS_JOB, 'failure'), (self.ARM_JOB, 'success')]),
+            'both failed': dict(conclusion='failure', jobs=[(self.WINDOWS_JOB, 'failure'), (self.ARM_JOB, 'failure')]),
+            'a test job failed': dict(conclusion='failure', jobs=[('linux', 'failure'), (self.ARM_JOB, 'failure')]),
             'in progress': dict(status='in_progress', conclusion=None, jobs=[(self.WINDOWS_JOB, 'success')]),
             'failure without a failed job': dict(conclusion='failure', jobs=[(self.WINDOWS_JOB, 'success')]),
             'cancelled': dict(conclusion='cancelled', jobs=[(self.WINDOWS_JOB, 'success')]),
@@ -969,16 +975,10 @@ class Workflows(unittest.TestCase):
             'unpinned action': ('ci.yml', yaml_edit(unpin), '固定されていません'),
             'cache in dist': ('dist-build.yml', yaml_edit(add_cache), 'キャッシュ'),
             'stale input': ('release.yml', yaml_edit(stale_input), '使う対象が'),
-            'macos default off': ('release.yml', yaml_edit(input_off('macos')), '入力 macos は既定が入'),
             'linux default off': ('release.yml', yaml_edit(input_off('linux')), '入力 linux は既定が入'),
             'linux_arm default off': ('release.yml', yaml_edit(input_off('linux_arm')), '入力 linux_arm は既定が入'),
             'plan forgets linux_arm': ('release.yml', yaml_edit(plan_forgets('linux_arm')), 'plan が入力 linux_arm を渡していません'),
-            'plan forgets macos': ('release.yml', yaml_edit(plan_forgets('macos')), 'plan が入力 macos を渡していません'),
             'experimental build is required': ('dist-build.yml', yaml_edit(no_continue_on_error), 'continue-on-error'),
-            'fixed time limit': ('dist-build.yml', yaml_edit(fixed_timeout), 'timeout-minutes'),
-            'no multi-target rust step': ('dist-build.yml', yaml_edit(single_rust_step_only), 'rustup target add'),
-            'rust targets not added': ('dist-build.yml', yaml_edit(rust_targets_not_added), 'rustup target add'),
-            'rust step passes the artifact name': ('dist-build.yml', yaml_edit(rust_step_passes_the_artifact_name), '--target ${{ matrix.target }}'),
             'metadata waits for build': ('release.yml', yaml_edit(metadata_waits_for_build), 'build の結果を見ています'),
             'find forgets optional': ('release.yml', yaml_edit(find_forgets_optional), 'find が'),
             'install forgets optional': ('release.yml', yaml_edit(install_forgets_optional), 'metadata が'),
@@ -1011,6 +1011,26 @@ class Workflows(unittest.TestCase):
                 self.assertTrue(any(text in p for p in problems), (name, problems))
                 # 壊した 1 つ以外の決まりには触れていない（書き戻しで元の決まりを壊していない）。
                 self.assertLessEqual(len(problems), 2, (name, problems))
+
+        # timeout_minutes / rust_targets を持つ合成一覧でも dist-build.yml の決まりが効くことを確かめる。
+        build_doc = check_workflows.yaml.safe_load((ROOT / '.github/workflows/dist-build.yml').read_text(encoding='utf-8'))
+        synthetic_targets = [
+            {'target': WINDOWS, 'os': 'windows-latest', 'installer': True, 'input': None},
+            {'target': MACOS, 'os': 'macos-14', 'installer': False, 'input': None,
+             'experimental': True, 'timeout_minutes': 90, 'rust_targets': 'aarch64-apple-darwin x86_64-apple-darwin'},
+        ]
+        for name, mutate, text in (
+            ('fixed time limit', fixed_timeout, 'timeout-minutes'),
+            ('no multi-target rust step', single_rust_step_only, 'rustup target add'),
+            ('rust targets not added', rust_targets_not_added, 'rustup target add'),
+            ('rust step passes the artifact name', rust_step_passes_the_artifact_name, '--target ${{ matrix.target }}'),
+        ):
+            with self.subTest(name):
+                import copy
+                broken = copy.deepcopy(build_doc)
+                mutate(broken)
+                problems = check_workflows.check_dist_build(broken, synthetic_targets)
+                self.assertTrue(any(text in p for p in problems), (name, problems))
 
     @unittest.skipIf(check_workflows.yaml is None, 'PyYAML が無い')
     def test_the_beta_channel_workflow_and_the_library_constants_are_required(self):

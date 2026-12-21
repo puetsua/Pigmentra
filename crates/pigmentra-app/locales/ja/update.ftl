@@ -1,22 +1,22 @@
 # 画面の文（update）。キーは「update-」と英語の文から作った短い名前、ツールチップの文はキーの終わりが -tip。
 
 update-downloading-update = 更新をダウンロード中
-update-downloading-pigmentra = Pigmentra { $version } をダウンロード中
-update-update-to-pigmentra = Pigmentra { $version } に更新
-update-open-the-pigmentra-release = Pigmentra { $version } のリリースを開く
-update-another-pigmentra-is-running = ほかの Pigmentra が開いています
+update-downloading-pigmentra = ピグメントラ { $version } をダウンロード中
+update-update-to-pigmentra = ピグメントラ { $version } に更新
+update-open-the-pigmentra-release = ピグメントラ { $version } のリリースを開く
+update-another-pigmentra-is-running = ほかのピグメントラが開いています
 update-cannot-save-the-update-setting = 更新の設定を保存できません。
 update-an-update-job-is-running = 更新を処理中です。
 update-checking-for-updates = 更新を確かめています…
-update-opened-the-pigmentra-release-page = Pigmentra { $version } のリリースのページを開きました。
+update-opened-the-pigmentra-release-page = ピグメントラ { $version } のリリースのページを開きました。
 update-cannot-open-the-page = ページ{ $url }を開けません。
-update-downloading-pigmentra-2 = Pigmentra { $version } をダウンロード中…
-update-pigmentra-is-available = Pigmentra { $version } があります。
-update-pigmentra-is-up-to-date = Pigmentra は最新です。
+update-downloading-pigmentra-2 = ピグメントラ { $version } をダウンロード中…
+update-pigmentra-is-available = ピグメントラ { $version } があります。
+update-pigmentra-is-up-to-date = ピグメントラは最新です。
 update-cannot-update = 更新できません
 update-not-updating-because-the-project = 保存しなかったので、更新しません。
 update-the-downloaded-file-has-changed = ダウンロードしたファイルが変わっています。更新しません。
-update-updating-to-pigmentra = Pigmentra { $version } に更新します。
+update-updating-to-pigmentra = ピグメントラ { $version } に更新します。
 update-cannot-start-the-installer = インストーラーを起動できません。
 update-update-check = 更新の確認
 update-check-for-updates-at-startup = 起動時に更新を確かめますか？

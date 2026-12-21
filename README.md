@@ -22,7 +22,7 @@ Pigmentra is a texture painting app for 2D canvases and 3D models, with a Live L
 ## Download
 
 Get the Windows installer or zip from [Releases](https://github.com/puetsua/Pigmentra/releases).
-Linux and Mac builds are experimental; see [docs/en/INSTALL.md](docs/en/INSTALL.md) (including how to open the unsigned Mac app).
+Linux builds are experimental; see [docs/en/INSTALL.md](docs/en/INSTALL.md). macOS is not supported.
 
 ## Building from source
 

@@ -505,6 +505,149 @@ fn parse_version(s: &str) -> Vec<u32> {
         .collect()
 }
 
+/// Steam の `libraryfolders.vdf` から各ライブラリの `"path"` を取り出す。
+/// 行単位で最初の 2 つの引用文字列を読み、`"path"` キー（大文字小文字を区別しない）の値だけを返す。
+pub fn parse_steam_library_paths(vdf: &str) -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    let mut seen = Vec::<String>::new();
+    for line in vdf.lines() {
+        let trimmed = line.trim();
+        if trimmed.starts_with("//") {
+            continue;
+        }
+        let mut chars = trimmed.chars().peekable();
+        let Some(key) = read_vdf_quoted(&mut chars) else {
+            continue;
+        };
+        if !key.eq_ignore_ascii_case("path") {
+            continue;
+        }
+        let Some(value) = read_vdf_quoted(&mut chars) else {
+            continue;
+        };
+        let norm = value.trim().to_ascii_lowercase();
+        if value.trim().is_empty() || seen.contains(&norm) {
+            continue;
+        }
+        seen.push(norm);
+        out.push(PathBuf::from(value.trim()));
+    }
+    out
+}
+
+fn read_vdf_quoted<I: Iterator<Item = char>>(chars: &mut std::iter::Peekable<I>) -> Option<String> {
+    while let Some(&c) = chars.peek() {
+        if c.is_whitespace() {
+            chars.next();
+        } else {
+            break;
+        }
+    }
+    if chars.next()? != '"' {
+        return None;
+    }
+    let mut s = String::new();
+    while let Some(c) = chars.next() {
+        match c {
+            '"' => return Some(s),
+            '\\' => match chars.next() {
+                Some('\\') => s.push('\\'),
+                Some('"') => s.push('"'),
+                Some(other) => {
+                    s.push('\\');
+                    s.push(other);
+                }
+                None => break,
+            },
+            other => s.push(other),
+        }
+    }
+    None
+}
+
+#[cfg(windows)]
+fn fixed_drive_roots() -> Vec<PathBuf> {
+    const DRIVE_FIXED: u32 = 3;
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GetLogicalDrives() -> u32;
+        fn GetDriveTypeW(lp_root_path_name: *const u16) -> u32;
+    }
+    let mut drives = Vec::new();
+    let mask = unsafe { GetLogicalDrives() };
+    for idx in 2u32..26u32 {
+        if (mask & (1 << idx)) == 0 {
+            continue;
+        }
+        let letter = (b'A' + idx as u8) as char;
+        let root_utf16: [u16; 4] = [letter as u16, b':' as u16, b'\\' as u16, 0];
+        if unsafe { GetDriveTypeW(root_utf16.as_ptr()) } == DRIVE_FIXED {
+            drives.push(PathBuf::from(format!("{letter}:\\")));
+        }
+    }
+    drives
+}
+
+#[cfg(windows)]
+fn push_unique_path(list: &mut Vec<PathBuf>, path: PathBuf) {
+    let key = path.to_string_lossy().to_ascii_lowercase();
+    if !list
+        .iter()
+        .any(|existing| existing.to_string_lossy().to_ascii_lowercase() == key)
+    {
+        list.push(path);
+    }
+}
+
+#[cfg(windows)]
+fn steam_blender_candidates() -> Vec<PathBuf> {
+    const MAX_VDF_BYTES: u64 = 1024 * 1024;
+    let mut steam_roots = Vec::new();
+    if let Some(pf86) = std::env::var_os("ProgramFiles(x86)") {
+        push_unique_path(&mut steam_roots, PathBuf::from(pf86).join("Steam"));
+    }
+    if let Some(pf) = std::env::var_os("ProgramFiles") {
+        push_unique_path(&mut steam_roots, PathBuf::from(pf).join("Steam"));
+    }
+    for drive in fixed_drive_roots() {
+        push_unique_path(
+            &mut steam_roots,
+            drive.join("Program Files (x86)").join("Steam"),
+        );
+        push_unique_path(&mut steam_roots, drive.join("Program Files").join("Steam"));
+        push_unique_path(&mut steam_roots, drive.join("Steam"));
+        push_unique_path(&mut steam_roots, drive.join("SteamLibrary"));
+    }
+
+    let mut libraries = Vec::new();
+    for root in steam_roots {
+        push_unique_path(&mut libraries, root.clone());
+        let vdf_path = root.join("steamapps").join("libraryfolders.vdf");
+        if std::fs::metadata(&vdf_path)
+            .ok()
+            .is_some_and(|m| m.is_file() && m.len() <= MAX_VDF_BYTES)
+        {
+            if let Ok(text) = std::fs::read_to_string(&vdf_path) {
+                for lib in parse_steam_library_paths(&text) {
+                    push_unique_path(&mut libraries, lib);
+                }
+            }
+        }
+    }
+
+    let mut exes = Vec::new();
+    for lib in libraries {
+        push_unique_path(
+            &mut exes,
+            lib.join("steamapps")
+                .join("common")
+                .join("Blender")
+                .join("blender.exe"),
+        );
+    }
+    exes
+}
+
 fn default_search_roots() -> Vec<PathBuf> {
     let mut roots = Vec::new();
     #[cfg(windows)]
@@ -519,16 +662,7 @@ fn default_search_roots() -> Vec<PathBuf> {
                     .join("Blender Foundation"),
             );
         }
-        if let Some(pf86) = std::env::var_os("ProgramFiles(x86)") {
-            roots.push(
-                PathBuf::from(pf86)
-                    .join("Steam")
-                    .join("steamapps")
-                    .join("common")
-                    .join("Blender")
-                    .join("blender.exe"),
-            );
-        }
+        roots.extend(steam_blender_candidates());
     }
     #[cfg(target_os = "macos")]
     {

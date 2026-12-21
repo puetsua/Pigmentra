@@ -1,22 +1,22 @@
 # 畫面文字（update）。鍵名為「update-」加上取自英文的簡短名稱，工具提示的鍵名以 -tip 結尾。
 
 update-downloading-update = 正在下載更新
-update-downloading-pigmentra = 正在下載 Pigmentra { $version }
-update-update-to-pigmentra = 更新至 Pigmentra { $version }
-update-open-the-pigmentra-release = 開啟 Pigmentra { $version } 的發行頁面
-update-another-pigmentra-is-running = 另一個 Pigmentra 正在執行
+update-downloading-pigmentra = 正在下載皮夢 { $version }
+update-update-to-pigmentra = 更新至皮夢 { $version }
+update-open-the-pigmentra-release = 開啟皮夢 { $version } 的發行頁面
+update-another-pigmentra-is-running = 另一個皮夢正在執行
 update-cannot-save-the-update-setting = 無法儲存更新設定。
 update-an-update-job-is-running = 更新工作正在執行中。
 update-checking-for-updates = 正在檢查更新…
-update-opened-the-pigmentra-release-page = 已開啟 Pigmentra { $version } 的發行頁面。
+update-opened-the-pigmentra-release-page = 已開啟皮夢 { $version } 的發行頁面。
 update-cannot-open-the-page = 無法開啟頁面 { $url }。
-update-downloading-pigmentra-2 = 正在下載 Pigmentra { $version }…
-update-pigmentra-is-available = 有新版本 Pigmentra { $version }。
-update-pigmentra-is-up-to-date = Pigmentra 已是最新版本。
+update-downloading-pigmentra-2 = 正在下載皮夢 { $version }…
+update-pigmentra-is-available = 有新版本皮夢 { $version }。
+update-pigmentra-is-up-to-date = 皮夢已是最新版本。
 update-cannot-update = 無法更新
 update-not-updating-because-the-project = 專案尚未儲存，因此不進行更新。
 update-the-downloaded-file-has-changed = 下載的檔案已被變更，不進行更新。
-update-updating-to-pigmentra = 正在更新至 Pigmentra { $version }。
+update-updating-to-pigmentra = 正在更新至皮夢 { $version }。
 update-cannot-start-the-installer = 無法啟動安裝程式。
 update-update-check = 檢查更新
 update-check-for-updates-at-startup = 要在啟動時檢查更新嗎？

@@ -271,10 +271,7 @@ fn help_entries(app: &AppState) -> Vec<Entry<Action>> {
     let l = app.lang;
     let about = Entry::item(l.t("shell-about-pigmentra-tip"), Action::About);
     if !app.services.update.enabled() {
-        return vec![
-            Entry::item(l.t("shell-open-log-folder-tip"), Action::OpenLogFolder),
-            about,
-        ];
+        return vec![about];
     }
     let busy = app.services.update.is_busy();
     let mut entries = Vec::new();
@@ -293,10 +290,6 @@ fn help_entries(app: &AppState) -> Vec<Entry<Action>> {
         .enabled(!busy),
     );
     entries.push(Entry::Separator);
-    entries.push(Entry::item(
-        l.t("shell-open-log-folder-tip"),
-        Action::OpenLogFolder,
-    ));
     entries.push(about);
     entries
 }

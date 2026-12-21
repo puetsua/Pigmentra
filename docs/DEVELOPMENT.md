@@ -30,24 +30,24 @@ QEMU は浮動小数点の演算を IEEE どおりに再現するので、NEON �
 
 ### テストの置き方
 
-テストは 33 本だけです。統合テスト 5,476 本を 1 本ずつカバレッジ付きで回し、覆うコードが一番増える物から貪欲に 20 本を選びました（`#[ignore]`・名前に snapshot・measure を含む物は除外）。20 本で、元の全部が覆ったコードの 45.8% を覆います。これに、配布と作業の守りの 5 本（更新の署名・配布物の署名と `verify`・インストーラーの一覧・落ちた後の復旧・保存と開き直し）、ヘルプのメニューのウィンドウの 2 本（見つけた新しい版・最新／失敗／Pigmentra について）、不具合修正の回帰試験 2 本（未保存プロジェクトの保存ダイアログの初期フォルダ・BIZ UDPGothic のヒンティング）、`.blend` 変換ヘルパーの 4 本を足しています。単体テスト・ドキュメントのテスト（core・io・ops の `doctest = false`）はありません。
+テストは 34 本だけです。統合テスト 5,476 本を 1 本ずつカバレッジ付きで回し、覆うコードが一番増える物から貪欲に 20 本を選びました（`#[ignore]`・名前に snapshot・measure を含む物は除外）。20 本で、元の全部が覆ったコードの 45.8% を覆います。これに、配布と作業の守りの 5 本（更新の署名・配布物の署名と `verify`・インストーラーの一覧・落ちた後の復旧・保存と開き直し）、ヘルプのメニューのウィンドウの 2 本（見つけた新しい版・最新／失敗／ピグメントラについて）、不具合修正の回帰試験 2 本（未保存プロジェクトの保存ダイアログの初期フォルダ・BIZ UDPGothic のヒンティング）、`.blend` 変換ヘルパーの 5 本を足しています。単体テスト・ドキュメントのテスト（core・io・ops の `doctest = false`）はありません。
 
 | クレート | 束（`--test <束>`） | テスト |
 | --- | --- | --- |
 | pigmentra-app | `headless` | Live Link のプロジェクトを開き直したときのベイク済みマップの確かめ・落ちた後の起動での復旧・プロジェクトの保存と開き直し・保存ダイアログの初期フォルダ |
 | | `gui_canvas` | すべてのツールの描き味・塗りのパネル（2 言語）・PSD の取り込み直し後の書き置き |
-| | `gui_shell` | BIZ UDPGothic の「8」のヒンティング・固定の文字の切れ（2 言語）・設定の行のスクロール・ライブラリの外への PNG のドロップ・手で確かめて見つけた新しい版のウィンドウ・確かめた結果（最新・失敗）と「Pigmentra について」のウィンドウ |
+| | `gui_shell` | BIZ UDPGothic の「8」のヒンティング・固定の文字の切れ（2 言語）・設定の行のスクロール・ライブラリの外への PNG のドロップ・手で確かめて見つけた新しい版のウィンドウ・確かめた結果（最新・失敗）と「ピグメントラについて」のウィンドウ |
 | | `gui_view3d` | 押した場所のビューの記憶（D22）・左右対称のストロークの保存と開き直し・2 つ目のマテリアルへの 3D のパス・lilToon のパネル・UV の重なりのメニュー・ポーズのプリセット |
 | pigmentra-gpu | `bake`・`parity` | 高ポリからの投影・合成モードの重ねとクリップ（CPU と一致） |
 | pigmentra-core | `reference` | つなぎ目の照合（C# の正解のハッシュ） |
 | pigmentra-io | `psd_io`・`pgt`・`brushes` | ランダムな文書の焼き込み・効果のブロックの大きさ・壊れたブラシのファイル |
-| pigmentra-model | `blend` | `.blend` の拡張子判定・Blender CLI の引数順（`--disable-autoexec` を入力より前）・Blender 探索（上書き・PATH・最新版）・失敗と取消 |
+| pigmentra-model | `blend` | `.blend` の拡張子判定・Blender CLI の引数順（`--` の後ろに入力と出力）・Blender 探索（上書き・PATH・最新版・Steam `libraryfolders.vdf` 解析）・失敗と取消 |
 | pigmentra-mcp | `mcp` | 構造化した返事が出力のスキーマに合うこと |
 | pigmentra-update | `update` | 正しく署名した更新だけを出し、署名なし・書き換え・別の鍵・壊れた配布物を断る |
 | xtask | `release` | `xtask updater-json --sign` と `verify` を走らせる: 署名した配布物を通し書き換えを断る・インストーラーが配布物の一覧どおりに入れて消す |
 
 ```sh
-cargo test -p pigmentra-app --test headless       # 画面なし（Windows・macOS の CI でも回る）
+cargo test -p pigmentra-app --test headless       # 画面なし（Windows の CI でも回る）
 cargo test -p pigmentra-app --test gui_view3d     # 1 つの束
 ```
 
@@ -68,8 +68,8 @@ cargo test -p pigmentra-app --test gui_view3d     # 1 つの束
 - cargo-deny（`ubuntu-24.04`。`.github/workflows/cargo-deny.yml`）: 週 1 回（月曜 03:23 UTC）と手動だけで、毎回の CI には入れません。`deny.toml` の決まりで advisories（既知の脆弱性・取り下げられたバージョン）・bans・licenses・sources を確かめます
   （手元では `cargo deny --locked check advisories bans licenses sources`）。cargo-deny はバージョンを固定して `cargo install` します（`deny.toml` の書式はバージョンに結びつくので、上げるときは一緒に確かめます）。
   `paste`（RUSTSEC-2024-0436、保守の終わり）は egui_dock がビルドの時だけ使うマクロで、脆弱性ではないので理由つきで無視しています。`pigmentra-mock` は配らないクレートなので、`deny.toml` の `exclude` で依存ごと調べません（配る物は `cargo xtask preflight` が見ます）。見つけた脆弱性は、更新で直せるか、使われ方に当たらないかを確かめ、後者だけを理由つきで `ignore` に足します。
-- Windows（`windows-latest`、MSVC）: `cargo build -p pigmentra-app -p pigmentra-cli --locked`、core・io・mcp・update・xtask の結合テスト（`--test '*'`）、core・io の example の `cargo check`、、app の `--test headless`。GPU・画面の統合テストは対象外です。
-- macOS（`macos-14`、Apple Silicon）: Windows のジョブと同じ手順です。macOS のタブレットの入力（`pen::mac_tablet`）がビルドできることも見ます。配る物（.app と ad-hoc の署名）はこのジョブでは作らず、`dist` のジョブ（`dist-build.yml`）が macOS の runner で作ります（[配布の手順](RELEASING.md#macos-の試作)）。
+- Windows（`windows-latest`、MSVC）: `cargo build -p pigmentra-app -p pigmentra-cli --locked`、core・io・mcp・update・xtask の結合テスト（`--test '*'`）、core・io の example の `cargo check`、app の `--test headless`。GPU・画面の統合テストは対象外です。
+- macOS には対応していません（CI・配布の対象から外しています）。
 - どの OS でも [Swatinem/rust-cache](https://github.com/Swatinem/rust-cache) を使い、同じブランチの古い CI は後続の実行で取り消します。
 
 0.4.x までの Unity ブリッジ（C#）を実行する正解の再生成・照合は、その実装のソースと Unity 同梱の .NET・Mono が必要なため、この CI では回しません。収録済みの人工データを使う Rust の照合テストは通常の `cargo test` に含みます。

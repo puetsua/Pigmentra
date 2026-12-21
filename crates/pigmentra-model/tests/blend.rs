@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use pigmentra_model::blend::{
     build_blender_args, convert_to_temp_fbx_with_exe, find_blender_in, is_blend_path,
-    is_supported_model_path,
+    is_supported_model_path, parse_steam_library_paths,
 };
 use pigmentra_model::{LoadControl, ModelError, ModelLimits};
 
@@ -388,4 +388,40 @@ fn convert_handles_success_failures_and_cancel() {
 
     // Every path cleans up its TempDir.
     assert_eq!(count_blend_temps(), temps_before);
+}
+
+#[test]
+fn parse_steam_library_paths_extracts_and_unescapes_paths() {
+    let vdf = r#"
+"libraryfolders"
+{
+	"0"
+	{
+		"path"		"D:\\Program Files (x86)\\Steam"
+		"label"		"Main"
+	}
+	"1"
+	{
+		"path"		"C:\\SteamLibrary"
+		"apps"
+		{
+			"365670"		"123456"
+		}
+	}
+	"2"
+	{
+		// "path"	"E:\\IgnoredComment"
+		"other"		"path"
+		"PATH"		"c:\\steamlibrary"
+		"path"		""
+	}
+}
+"#;
+    assert_eq!(
+        parse_steam_library_paths(vdf),
+        vec![
+            PathBuf::from(r"D:\Program Files (x86)\Steam"),
+            PathBuf::from(r"C:\SteamLibrary"),
+        ]
+    );
 }
