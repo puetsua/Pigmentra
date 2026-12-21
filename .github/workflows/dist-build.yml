@@ -37,10 +37,10 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJSON(inputs.matrix) }}
     runs-on: ${{ matrix.os }}
-    # 試作の対象（tools/dist-targets.json の experimental。macOS）は、落ちても CI の結論を失敗にしない。ほかの対象は今までどおり必須。
+    # 試作の対象（tools/dist-targets.json の experimental）は、落ちても CI の結論を失敗にしない。ほかの対象は今までどおり必須。
     # 落ちた試作のジョブは、成果物が無いだけで、配布は残りの対象で進む（tools/dist.py の judge_run・find・install と main-tested.yml が数えない）。
     continue-on-error: ${{ matrix.experimental || false }}
-    # 時間の上限（分）は、対象の指定（timeout_minutes。macOS は長め）か、無ければ 60
+    # 時間の上限（分）は、対象の指定（timeout_minutes）か、無ければ 60
     timeout-minutes: ${{ matrix.timeout || 60 }}
     env:
       CARGO_TERM_COLOR: always
@@ -54,13 +54,10 @@ jobs:
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: '3.12'
-      - name: Linux のビルド依存
-        if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libxkbcommon-dev libwayland-dev pkg-config
       - name: Rust を準備
         if: ${{ !matrix.rust_targets }}
         run: rustup toolchain install stable --profile minimal --no-self-update --target ${{ matrix.target }}
-      # 1 つの配る物を複数の Rust のターゲットで作る対象（macOS の universal の .app は、Apple Silicon と Intel の 2 つをビルドして lipo で 1 つにする）。
+      # 1 つの配る物を複数の Rust のターゲットで作る対象（rust_targets を持つ対象）。
       # 配る物の名前（matrix.target）は Rust のターゲットではないので、--target には渡さず、後から足す。
       - name: Rust を準備（複数のターゲットで作る対象）
         if: ${{ matrix.rust_targets }}
@@ -98,13 +95,6 @@ jobs:
       # ビルドする前に、配る物を作る段が本番で初めて止まる種類の失敗（許諾の照合・表記ファイルの改行・NSIS の stub・版のタグ）を落とす。
       - name: 事前確認
         run: cargo xtask preflight --target ${{ matrix.target }}
-      - name: PDB の設定（Windows。クラッシュの記録の番地を、同じ版の関数名・行へ引くための付属物を作る）
-        if: runner.os == 'Windows'
-        shell: bash
-        run: |
-          # 行番号つきの PDB を、実行ファイルとは別のファイルに作る（命令は変えない）。PDB を確実に作るため、debug と strip を既定任せにしない
-          echo "CARGO_PROFILE_RELEASE_DEBUG=line-tables-only" >> "$GITHUB_ENV"
-          echo "CARGO_PROFILE_RELEASE_STRIP=none" >> "$GITHUB_ENV"
       - name: ビルドと配布物の作成
         env:
           REQUIRE_KEY: ${{ inputs.require-update-key && '--require-update-key' || '' }}
@@ -115,8 +105,6 @@ jobs:
           if [ "${{ matrix.installer }}" = true ]; then cargo xtask installer --target ${{ matrix.target }}; fi
           # Claude Desktop に入れる拡張（pigmentra-<版>-<対象>.mcpb。manifest・ロゴ・許諾・pigmentra-cli.exe の zip）。更新の対象ではなく、署名つきの更新情報には載らない
           if [ "$RUNNER_OS" = Windows ]; then cargo xtask mcpb --target ${{ matrix.target }}; fi
-          # PDB を Release の付属物（pigmentra-<版>-<対象>-pdb.zip）にする。更新の対象ではなく、署名つきの更新情報には載らない
-          if [ "$RUNNER_OS" = Windows ]; then cargo xtask symbols --target ${{ matrix.target }}; fi
       - name: 目録を作る
         id: catalog
         run: python tools/dist.py catalog --target ${{ matrix.target }} --assets target/dist

@@ -6,17 +6,20 @@ use sha2::{Digest, Sha256};
 use std::fmt;
 
 pub const RELEASE_BASE: &str = "https://github.com/puetsua/Pigmentra/releases/download";
-/// アプリが更新情報を取る場所。GitHub の「最新の Release」（下書き・プレリリースを除く最新）の資産へ飛ぶ。
+/// 正式版（stable）の更新情報を置く固定のタグ。GitHub の prerelease の Release で、「最新の Release」（配布の Release）にならない。
+/// 配布の Release の付属物には更新情報を載せず、公開した正式版の署名つきの `UPDATER_FILE` をここへ置く（`cargo xtask channel`）。
+pub const STABLE_CHANNEL_TAG: &str = "updater-stable";
+/// アプリが正式版の更新情報を取る場所（固定のタグ `updater-stable` の資産）。
 /// ファイル名に schema の番号（`UPDATER_SCHEMA`）を含める。schema を上げた更新情報は別の名前に置き、
 /// 旧い schema を読むアプリが取る更新情報を旧形式のまま残すため。
 pub const UPDATER_URL: &str =
-    "https://github.com/puetsua/Pigmentra/releases/latest/download/updater-v1.json";
+    "https://github.com/puetsua/Pigmentra/releases/download/updater-stable/updater-v1.json";
 /// 更新情報の本文の schema。変えるときは `UPDATER_FILE` と `UPDATER_URL` の番号も上げ、旧い名前のファイルも残して配る。
 pub const UPDATER_SCHEMA: u32 = 1;
-/// Release に置く更新情報のファイル名（`UPDATER_URL` の末尾）。
+/// 更新情報のファイル名（`UPDATER_URL` の末尾）。
 pub const UPDATER_FILE: &str = "updater-v1.json";
-/// 試験版の更新情報を置く固定のタグ。GitHub の prerelease の Release で、「最新の Release」（`UPDATER_URL` の行き先）にならない。
-/// 公開した試験版の署名つきの `UPDATER_FILE` を、原本のまま上書きで置く（`cargo xtask beta-channel`）。
+/// 試験版の更新情報を置く固定のタグ。GitHub の prerelease の Release で、「最新の Release」（配布の Release）にならない。
+/// 公開した試験版の署名つきの `UPDATER_FILE` を、原本のまま上書きで置く（`cargo xtask channel --kind beta`）。
 pub const BETA_CHANNEL_TAG: &str = "updater-beta";
 /// 設定「試験版を使う」を入れたアプリが、stable に加えて取る場所（固定のタグの資産。認証なし・API の回数の上限なし）。
 /// `UPDATER_SCHEMA` を上げたときは、`UPDATER_URL` と一緒にファイル名の番号も上げる。

@@ -14,16 +14,6 @@ on:
         required: true
         type: boolean
         default: true
-      linux:
-        description: Linux の配布物も作る（x86_64、X11。Wayland の環境では XWayland の上で動く）
-        required: true
-        type: boolean
-        default: true
-      linux_arm:
-        description: Linux の ARM（aarch64）の試作の配布物も作る
-        required: true
-        type: boolean
-        default: true
       rebuild:
         description: CI の成果物を受け取らず、必ずビルドし直す
         required: true
@@ -55,7 +45,7 @@ jobs:
         with:
           persist-credentials: false
       - id: plan
-        run: python3 tools/dist.py plan --input linux=${{ inputs.linux }} --input linux_arm=${{ inputs.linux_arm }}
+        run: python3 tools/dist.py plan
 
   find:
     name: CI の成果物を探す
@@ -96,8 +86,8 @@ jobs:
 
   metadata:
     needs: [plan, find, build]
-    # build の結果は見ない（ビルドを飛ばした = 受け取ったときは skipped、試作の対象（Linux ARM）だけが落ちたときの結果は GitHub の扱いに依る）。
-    # 試作でない対象（Windows）の成果物が欠ければ、下の「集める」（tools/dist.py install）が止める。試作の対象の成果物が無いときは、
+    # build の結果は見ない（ビルドを飛ばした = 受け取ったときは skipped、試作の対象だけが落ちたときの結果は GitHub の扱いに依る）。
+    # 必須の成果物が欠ければ、下の「集める」（tools/dist.py install）が止める。試作の対象の成果物が無いときは、
     # 載せずに進み、載らなかった理由を実行の Summary に出す。
     if: ${{ !cancelled() && needs.find.result == 'success' }}
     runs-on: ubuntu-22.04
@@ -198,8 +188,8 @@ jobs:
           VERSION: ${{ needs.metadata.outputs.version }}
           PUBLIC_KEY: ${{ vars.PIGMENTRA_UPDATE_PUBLIC_KEY }}
         run: target/debug/xtask verify --version "$VERSION" --assets target/dist --public-key "$PUBLIC_KEY"
-      # kind=prerelease の Draft は、公開すると beta-channel.yml が動き、試験版の置き場（固定のタグ updater-beta）へ署名つきの更新情報を置く
-      # （Draft のうちは置かない）。kind=stable の流れはこれまでどおり（releases/latest が切り替わる）。
+      # 更新情報（updater-v1.json）は Release の付属物には載せない。公開すると update-channel.yml が動き、
+      # 固定のタグの置き場（stable は updater-stable、試験版は updater-beta）へ署名つきの更新情報を置く（Draft のうちは置かない）。
       - name: Draft Release を作成
         env:
           GH_TOKEN: ${{ github.token }}
@@ -208,6 +198,7 @@ jobs:
           RELEASE_KIND: ${{ inputs.kind }}
         shell: bash
         run: |
+          rm target/dist/updater-v1.json
           args=(--draft --target "$GITHUB_SHA" --title "Pigmentra $VERSION" --notes '')
           if [ "$RELEASE_KIND" = prerelease ]; then args+=(--prerelease); fi
           gh release create "$VERSION" "${args[@]}" target/dist/*

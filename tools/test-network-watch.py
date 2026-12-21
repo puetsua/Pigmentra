@@ -211,7 +211,7 @@ class Judge(unittest.TestCase):
         self.assertEqual(len(found), 1)
         self.assertIn('名前の引き', found[0])
 
-    UPDATE_URL = 'https://github.com/puetsua/Pigmentra/releases/latest/download/updater-v1.json'
+    UPDATE_URL = 'https://github.com/puetsua/Pigmentra/releases/download/updater-stable/updater-v1.json'
 
     ARGV = ('["curl", "-q", "--silent", "--show-error", "--fail", "--location", "--max-redirs", "5", "--connect-timeout", "10", '
             '"--max-time", "30", "--user-agent", "Pigmentra/0.6.0", "--proto", "=https", "--proto-redir", "=https", "--tlsv1.2", '
