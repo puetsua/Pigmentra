@@ -3,7 +3,7 @@
 distribute-saving-for-distribution = 正在另存發布版本
 distribute-preparing-the-copy-for-distribution = 正在準備發布用的副本
 distribute-save-for-distribution = 另存發布版本
-distribute-pigmentra-project = Pigmentra 專案
+distribute-pigmentra-project = 皮夢專案
 distribute-save-for-distribution-canceled = 已取消另存發布版本。
 distribute-canceling-the-save-for-distribution = 正在取消另存發布版本…
 distribute-a-psd-job-is-running = PSD 正在處理中。

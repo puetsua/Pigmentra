@@ -1,5 +1,5 @@
 //! 手で更新を確かめて新しい版が見つかると、今の版と並べたウィンドウが開き、更新（リリースのページを開く）か「あとで」を選べる。
-//! 「Pigmentra について」で今の版を見たときも、見つけていた版のウィンドウがまた開く。起動時の確かめでは開かない。
+//! 「ピグメントラについて」で今の版を見たときも、見つけていた版のウィンドウがまた開く。起動時の確かめでは開かない。
 //! 通信は、使い捨ての鍵で署名した更新情報を返す偽の口（本物の鍵・GitHub には触らない）。
 
 use crate::common;
@@ -99,7 +99,7 @@ fn a_manual_check_that_finds_a_new_version_asks_whether_to_update() {
     check(&mut h, UpdateAction::Check);
     assert!(h.state().state.services.update.is_offer_open());
     assert!(h.state().state.services.update.check_window().is_none());
-    h.get_by_label(&format!("Pigmentra {NEW} があります。"));
+    h.get_by_label(&format!("ピグメントラ {NEW} があります。"));
 
     // 「あとで」で閉じる（見つけた版は、ヘルプのメニューに残る）。
     h.get_by_label("あとで").click();
@@ -107,11 +107,11 @@ fn a_manual_check_that_finds_a_new_version_asks_whether_to_update() {
     assert!(!h.state().state.services.update.is_offer_open());
     assert!(h.state().state.services.update.offer().is_some());
 
-    // 「Pigmentra について」で今の版を見ると、また開く。更新を押すと、その版のリリースのページを開いて閉じる。
+    // 「ピグメントラについて」で今の版を見ると、また開く。更新を押すと、その版のリリースのページを開いて閉じる。
     h.state_mut().state.apply(Action::About);
     h.run();
     assert!(h.state().state.services.update.is_offer_open());
-    h.get_by_label(&format!("Pigmentra {NEW} のリリースを開く"))
+    h.get_by_label(&format!("ピグメントラ {NEW} のリリースを開く"))
         .click();
     h.run();
     assert!(!h.state().state.services.update.is_offer_open());
@@ -130,7 +130,7 @@ impl Transport for Offline {
 }
 
 /// ヘルプのメニューの項目は、どれも結果をウィンドウで答える: 手で確かめると、最新でも失敗でもウィンドウが開き、
-/// 「Pigmentra について」は（新しい版を見つけていなければ）今の版のウィンドウを開く。
+/// 「ピグメントラについて」は（新しい版を見つけていなければ）今の版のウィンドウを開く。
 #[test]
 fn a_manual_check_and_about_always_answer_in_a_window() {
     let mut h = common::app(1280.0, 800.0, 256);
@@ -194,13 +194,80 @@ fn a_manual_check_and_about_always_answer_in_a_window() {
     h.run();
     assert_eq!(window(&h), None);
 
-    // 「Pigmentra について」: 今の版のウィンドウ。
+    // 「ピグメントラについて」: 今の版のウィンドウ。
     h.state_mut().state.apply(Action::About);
     h.run();
     assert!(h.state().state.ui.about_open);
     h.get_by_label("閉じる").click();
     h.run();
     assert!(!h.state().state.ui.about_open);
+
+    // ヘルプのメニューに「ログのフォルダを開く」が無いことと、製品名の地域化を確かめる。
+    let prev_lang = h.state().state.lang;
+    for (lang, expected_about, expected_brand) in [
+        (
+            pigmentra_app::lang::Lang::Ja,
+            "ピグメントラについて",
+            "ピグメントラ 1.2.3",
+        ),
+        (
+            pigmentra_app::lang::Lang::En,
+            "About Pigmentra",
+            "Pigmentra 1.2.3",
+        ),
+        (pigmentra_app::lang::Lang::ZhTw, "關於皮夢", "皮夢 1.2.3"),
+    ] {
+        h.state_mut().state.lang = lang;
+        let entries =
+            pigmentra_app::shell::menu_entries(&h.state().state, pigmentra_app::shell::HELP_MENU);
+        let actions: Vec<Action> = entries
+            .iter()
+            .filter_map(|e| match e {
+                pigmentra_app::ui::menu::Entry::Item { action, .. } => Some(action.clone()),
+                _ => None,
+            })
+            .collect();
+        let labels: Vec<&str> = entries
+            .iter()
+            .filter_map(|e| match e {
+                pigmentra_app::ui::menu::Entry::Item { label, .. } => Some(label.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert!(!actions.contains(&Action::OpenLogFolder), "{lang:?}");
+        assert!(actions.contains(&Action::About), "{lang:?}");
+        assert!(
+            actions.contains(&Action::Update(UpdateAction::Check)),
+            "{lang:?}"
+        );
+        assert!(labels.contains(&expected_about), "{lang:?}: {labels:?}");
+        assert_eq!(
+            pigmentra_app::usage::about_text(lang, "1.2.3"),
+            expected_brand
+        );
+        assert!(
+            pigmentra_app::usage::about_text(lang, "1.2.3-rc.1")
+                .starts_with(expected_brand.trim_end_matches("1.2.3")),
+            "{lang:?}"
+        );
+    }
+    // 更新無効ビルドのヘルプのメニューも「ログのフォルダを開く」を含まない。
+    h.state_mut().state.services.update.configure_for_test(
+        None,
+        "0.2.0",
+        Some(WINDOWS_ARCHIVE),
+        Mode::Page,
+    );
+    let disabled_actions: Vec<Action> =
+        pigmentra_app::shell::menu_entries(&h.state().state, pigmentra_app::shell::HELP_MENU)
+            .into_iter()
+            .filter_map(|e| match e {
+                pigmentra_app::ui::menu::Entry::Item { action, .. } => Some(action),
+                _ => None,
+            })
+            .collect();
+    assert_eq!(disabled_actions, vec![Action::About]);
+    h.state_mut().state.lang = prev_lang;
 
     // 確かめている間に閉じた: 新しい版が見つかっても、後から新しい版のウィンドウで前を塞がない（ヘルプのメニューの印だけ）。
     online.store(true, std::sync::atomic::Ordering::Relaxed);

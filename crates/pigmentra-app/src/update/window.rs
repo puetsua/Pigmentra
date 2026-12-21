@@ -198,7 +198,11 @@ fn ready(ctx: &egui::Context, app: &mut AppState) {
         modal: true,
         width: 420.0,
         summary: Some((
-            format!("Pigmentra {version} — {}", lang.t("update-downloaded-tip")),
+            format!(
+                "{} {version} — {}",
+                lang.app_name(),
+                lang.t("update-downloaded-tip")
+            ),
             false,
         )),
         rows: {

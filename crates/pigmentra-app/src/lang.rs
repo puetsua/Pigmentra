@@ -69,6 +69,15 @@ impl Lang {
         }
     }
 
+    /// 製品名（言語ごとの表示名）。
+    pub fn app_name(self) -> &'static str {
+        match self {
+            Lang::Ja => "ピグメントラ",
+            Lang::En => "Pigmentra",
+            Lang::ZhTw => "皮夢",
+        }
+    }
+
     /// 断り・失敗の文: 「何が」の文に理由を括弧で添えた 1 つの文（「アセットに保存できません（アセットがいっぱいです）。」・
     /// "Cannot save to the project's assets (assets are full)."）。「できません: 理由」のように、文と文をコロンでつながない。
     /// 理由の終わりの句点は外す（英語の理由の頭の大文字は残す。"Krita …" のような名前を小文字にしないため）。理由が空なら「何が」だけの文。

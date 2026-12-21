@@ -3,7 +3,7 @@
 distribute-saving-for-distribution = 配布用に保存中
 distribute-preparing-the-copy-for-distribution = 配布用の写しを準備中
 distribute-save-for-distribution = 配布用に保存
-distribute-pigmentra-project = Pigmentra プロジェクト
+distribute-pigmentra-project = ピグメントラ プロジェクト
 distribute-save-for-distribution-canceled = 配布用の保存をやめました。
 distribute-canceling-the-save-for-distribution = 配布用の保存を取り消しています…
 distribute-a-psd-job-is-running = PSD を処理中です。

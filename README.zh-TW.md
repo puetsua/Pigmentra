@@ -22,7 +22,7 @@ Pigmentra 是可在 2D 畫布與 3D 模型上繪製貼圖的繪圖軟體，並�
 ## 下載
 
 Windows 安裝程式與 zip 請至 [Releases](https://github.com/puetsua/Pigmentra/releases) 下載。
-Linux 與 macOS 版為實驗性質，請參考 [docs/en/INSTALL.md](docs/en/INSTALL.md)（含開啟未簽章 Mac 應用程式的方法）。
+Linux 版為實驗性質，請參考 [docs/en/INSTALL.md](docs/en/INSTALL.md)。不支援 macOS。
 
 ## 從原始碼建置
 

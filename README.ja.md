@@ -22,7 +22,7 @@ Pigmentra は、2D のキャンバスと 3D のモデルにテクスチャを描
 ## ダウンロード
 
 Windows のインストーラーと zip は [Releases](https://github.com/puetsua/Pigmentra/releases) にあります。
-Linux と Mac は試用向けです。[docs/INSTALL.md](docs/INSTALL.md) を見てください（署名のない Mac のアプリの開き方もあります）。
+Linux は試用向けです。[docs/INSTALL.md](docs/INSTALL.md) を見てください。macOS には対応していません。
 
 ## ソースからのビルド
 
