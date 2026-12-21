@@ -22,7 +22,7 @@ const PRIVATE_KEY_ENV: &str = "PIGMENTRA_UPDATE_PRIVATE_KEY";
 const PUBLIC_KEY_ENV: &str = "PIGMENTRA_UPDATE_PUBLIC_KEY";
 /// exe とインストーラーのアイコン（ロゴ。build.rs も同じファイルを読む）。
 const LOGO_ICON: &str = "crates/pigmentra-app/assets/logo/pigmentra.ico";
-const USAGE: &str = "命令: preflight [--target T]... [--kind stable|prerelease] [--only 確かめ,...] [--installer] [--offline] / netguard / build --target T --release [--require-update-key] / bundle --target T（build・bundle の T は x86_64-pc-windows-msvc・x86_64-unknown-linux-gnu・aarch64-unknown-linux-gnu（試作）・universal-apple-darwin。universal-apple-darwin は macOS の上で） / installer --target T / mcpb --target T / symbols --target T / updater-json --version V --assets DIR [--sign] [--key-file PATH] / verify --version V --assets DIR --public-key HEX / beta-channel --version V --assets DIR --public-key HEX --output DIR [--existing PATH] / keygen --output PATH / pubkey --key-file PATH";
+const USAGE: &str = "命令: preflight [--target T]... [--kind stable|prerelease] [--only 確かめ,...] [--installer] [--offline] / netguard / build --target T --release [--require-update-key] / bundle --target T（build・bundle の T は x86_64-pc-windows-msvc・x86_64-unknown-linux-gnu・aarch64-unknown-linux-gnu（試作）・universal-apple-darwin。universal-apple-darwin は macOS の上で） / installer --target T / mcpb --target T / updater-json --version V --assets DIR [--sign] [--key-file PATH] / verify --version V --assets DIR --public-key HEX / channel --kind stable|beta --version V --assets DIR --public-key HEX --output DIR [--existing PATH] / keygen --output PATH / pubkey --key-file PATH";
 /// リポジトリの根（`crates/xtask` の 2 つ上）。`canonicalize` は使わない: Windows では `\\?\C:\…` の形になり、
 /// makensis や Python に渡す道が、その形に対応しているとは限らないため。
 fn root() -> PathBuf {
@@ -75,41 +75,34 @@ fn execute(mut args: impl Iterator<Item = String>) -> Result<()> {
     let mut public_key = None;
     let mut output = None;
     let mut existing = None;
+    let mut channel_kind = None;
     let mut release = false;
     let mut sign = false;
     let mut require_update_key = false;
     while let Some(arg) = args.next() {
         match arg.as_str() {
-            "--target"
-                if matches!(
-                    command.as_str(),
-                    "build" | "bundle" | "installer" | "mcpb" | "symbols"
-                ) =>
-            {
+            "--target" if matches!(command.as_str(), "build" | "bundle" | "installer" | "mcpb") => {
                 target = Some(value(&mut args)?)
             }
-            "--version"
-                if matches!(command.as_str(), "updater-json" | "verify" | "beta-channel") =>
-            {
+            "--version" if matches!(command.as_str(), "updater-json" | "verify" | "channel") => {
                 version = Some(Version::parse(&value(&mut args)?)?)
             }
-            "--assets"
-                if matches!(command.as_str(), "updater-json" | "verify" | "beta-channel") =>
-            {
+            "--assets" if matches!(command.as_str(), "updater-json" | "verify" | "channel") => {
                 assets = Some(PathBuf::from(value(&mut args)?))
             }
             "--key-file" if matches!(command.as_str(), "updater-json" | "pubkey") => {
                 key_file = Some(PathBuf::from(value(&mut args)?))
             }
-            "--public-key" if matches!(command.as_str(), "verify" | "beta-channel") => {
+            "--public-key" if matches!(command.as_str(), "verify" | "channel") => {
                 public_key = Some(value(&mut args)?)
             }
-            "--output" if matches!(command.as_str(), "keygen" | "beta-channel") => {
+            "--output" if matches!(command.as_str(), "keygen" | "channel") => {
                 output = Some(PathBuf::from(value(&mut args)?))
             }
-            "--existing" if command == "beta-channel" => {
+            "--existing" if command == "channel" => {
                 existing = Some(PathBuf::from(value(&mut args)?))
             }
+            "--kind" if command == "channel" => channel_kind = Some(value(&mut args)?),
             "--release" if command == "build" => release = true,
             "--require-update-key" if command == "build" => require_update_key = true,
             "--sign" if command == "updater-json" => sign = true,
@@ -117,7 +110,7 @@ fn execute(mut args: impl Iterator<Item = String>) -> Result<()> {
         }
     }
     match command.as_str() {
-        "build" | "bundle" | "installer" | "mcpb" | "symbols" => {
+        "build" | "bundle" | "installer" | "mcpb" => {
             let target = target.ok_or("--target が必要です")?;
             if !is_archive_target(&target) {
                 return Err("未対応の配布ターゲットです".into());
@@ -131,7 +124,6 @@ fn execute(mut args: impl Iterator<Item = String>) -> Result<()> {
                 }
                 "bundle" => bundle(&target),
                 "mcpb" => mcpb(&target),
-                "symbols" => symbols(&target),
                 _ => installer(&target),
             }
         }
@@ -151,13 +143,22 @@ fn execute(mut args: impl Iterator<Item = String>) -> Result<()> {
             &assets.ok_or("--assets が必要です")?,
             public_key_bytes(&public_key.ok_or("--public-key が必要です")?)?,
         ),
-        "beta-channel" => beta_channel(
-            &version.ok_or("--version が必要です")?,
-            &assets.ok_or("--assets が必要です")?,
-            public_key_bytes(&public_key.ok_or("--public-key が必要です")?)?,
-            existing.as_deref(),
-            &output.ok_or("--output が必要です")?,
-        ),
+        "channel" => {
+            let kind = match channel_kind.as_deref() {
+                Some("stable") => ChannelKind::Stable,
+                Some("beta") => ChannelKind::Beta,
+                Some(other) => return Err(format!("--kind は stable か beta です: {other}").into()),
+                None => return Err("--kind が必要です".into()),
+            };
+            update_channel(
+                kind,
+                &version.ok_or("--version が必要です")?,
+                &assets.ok_or("--assets が必要です")?,
+                public_key_bytes(&public_key.ok_or("--public-key が必要です")?)?,
+                existing.as_deref(),
+                &output.ok_or("--output が必要です")?,
+            )
+        }
         "keygen" => {
             println!("公開鍵: {}", keygen(&output.ok_or("--output が必要です")?)?);
             Ok(())
@@ -478,53 +479,7 @@ fn bundle(target: &str) -> Result<()> {
     println!("配布物: {}", destination.display());
     Ok(())
 }
-/// Windows の配布物の PDB を入れる付属物の名前（Release にだけ載せる）。クラッシュの記録の各フレームの番地から `Image base` を引いた
-/// 相対の番地を、同じ版の関数名・行へ引くための物で、配布物（zip・インストーラー）には入れない（利用者に配る必要が無く、大きい）。
-/// 更新の対象ではない: 署名つきの更新情報には載せず（アプリは取りに行かない）、`updater-json` はこの名前だけを知って読み飛ばし、
-/// `verify` は中身の形だけを見る。
-fn symbols_name(version: &Version) -> String {
-    format!("pigmentra-{version}-{WINDOWS_ARCHIVE}-pdb.zip")
-}
-/// PDB の、付属物の zip の中での名前。実行ファイルが指す名前と同じ（デバッガーが探す名前）。
-const PDB_FILE: &str = "pigmentra.pdb";
-/// 配布物のビルド（`build`）が作った PDB を、`target/dist` の付属物にする。
-fn symbols(target: &str) -> Result<()> {
-    if target != WINDOWS_ARCHIVE {
-        return Err("PDB は Windows（x86_64-pc-windows-msvc）だけです".into());
-    }
-    let root = root();
-    let version = workspace_version()?;
-    let pdb = root
-        .join("target")
-        .join(target)
-        .join("release")
-        .join(PDB_FILE);
-    let out = root.join("target/dist");
-    fs::create_dir_all(&out)?;
-    let destination = out.join(symbols_name(&version));
-    symbols_archive(&pdb, &destination)?;
-    println!("付属物: {}", destination.display());
-    Ok(())
-}
-/// `pdb` を、PDB 1 つだけの zip にして `destination` へ置く（ファイルが無い・空・大きすぎるときは、何も置かずに断る）。
-/// 前回の付属物は、PDB を調べる前に消す（`bundle` と同じ。組み直しに失敗したあとで、前のビルドの PDB が今回の付属物として
-/// `updater-json`・`verify` を通らないように）。
-fn symbols_archive(pdb: &Path, destination: &Path) -> Result<()> {
-    remove_if_present(destination)?;
-    let size = fs::metadata(pdb)
-        .map_err(|_| {
-            format!(
-                "PDB がありません: {}（配布用に `cargo xtask build` で組んだあとに作る。PDB を作る設定は release.yml の「PDB の設定」）",
-                pdb.display()
-            )
-        })?
-        .len();
-    if size == 0 || size > MAX_ASSET {
-        return Err("PDB の大きさが不正です".into());
-    }
-    write_archive(destination, &[(PDB_FILE.to_owned(), pdb.to_owned())], true)
-}
-/// Claude Desktop に入れる拡張（.mcpb）の名前。Windows の配布物と同じ版・対象で、Release の付属物にする。PDB の付属物と同じく、
+/// Claude Desktop に入れる拡張（.mcpb）の名前。Windows の配布物と同じ版・対象で、Release の付属物にする。
 /// 更新の対象ではない（署名つきの更新情報に載せず、アプリは取りに行かない。`updater-json` はこの名前だけを知って読み飛ばし、`verify` は中身の形だけを見る）。
 fn mcpb_name(version: &Version) -> String {
     format!("pigmentra-{version}-{WINDOWS_ARCHIVE}.mcpb")
@@ -939,16 +894,15 @@ fn updater(
         });
     }
     // 無関係なファイルを黙って除外しない。入力は配布物専用フォルダにする。
-    // 例外は付属物だけ（PDB の `symbols_name` と .mcpb の `mcpb_name`）。
-    let symbols = symbols_name(&version);
+    // 例外は付属物だけ（Claude Desktop の拡張 .mcpb の `mcpb_name`）。
     let extension = mcpb_name(&version);
     for entry in fs::read_dir(directory)? {
         let name = entry?
             .file_name()
             .into_string()
             .map_err(|_| "配布物名が UTF-8 ではありません")?;
-        // 例外は付属物の 2 つ（PDB と Claude Desktop の拡張 .mcpb）。どちらも更新の対象ではないので、更新情報には載せない
-        if name == symbols || name == extension {
+        // 例外は Claude Desktop の拡張 .mcpb。更新の対象ではないので、更新情報には載せない
+        if name == extension {
             let meta = fs::symlink_metadata(directory.join(&name))?;
             if !meta.is_file() || meta.len() == 0 || meta.len() > MAX_ASSET {
                 return Err(format!("付属物 {name} の種類または大きさが不正です").into());
@@ -1082,24 +1036,6 @@ fn check_archive_contents(target: &str, version: &Version, bytes: &[u8]) -> Resu
     )
     .into())
 }
-/// PDB の付属物の zip が、通常のファイルで、PDB だけを 1 つ持つこと。
-fn check_symbols_archive(path: &Path) -> Result<()> {
-    let name = path
-        .file_name()
-        .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
-    if !fs::symlink_metadata(path)?.is_file() {
-        return Err(format!("{name}: 通常のファイルではありません").into());
-    }
-    let mut bytes = Vec::new();
-    File::open(path)?
-        .take(MAX_ASSET + 1)
-        .read_to_end(&mut bytes)?;
-    let names = archive_names(WINDOWS_ARCHIVE, &bytes).map_err(|e| format!("{name}: {e}"))?;
-    if names != [PDB_FILE] {
-        return Err(format!("{name}: 中身が {PDB_FILE} だけではありません").into());
-    }
-    Ok(())
-}
 /// .mcpb のファイルが、通常のファイルで、大きさの上限内で、中身が `check_mcpb_archive` を通ること。
 fn check_mcpb_file(path: &Path, version: &Version) -> Result<()> {
     let name = path
@@ -1157,12 +1093,7 @@ fn verify(version: &Version, directory: &Path, public_key: [u8; 32]) -> Result<(
             archives += 1;
         }
     }
-    // PDB の付属物があれば、PDB 1 つだけの zip であること（更新情報には載らないので、署名では守られない。形だけ確かめる）。
-    let symbols = directory.join(symbols_name(version));
-    if fs::symlink_metadata(&symbols).is_ok() {
-        check_symbols_archive(&symbols)?;
-    }
-    // .mcpb があれば、manifest が今の版・実行ファイルが入る形であること（PDB と同じく更新情報には載らないので、形だけ確かめる）。
+    // .mcpb があれば、manifest が今の版・実行ファイルが入る形であること（更新情報には載らないので、形だけ確かめる）。
     let extension = directory.join(mcpb_name(version));
     if fs::symlink_metadata(&extension).is_ok() {
         check_mcpb_file(&extension, version)?;
@@ -1191,16 +1122,24 @@ fn held_version(existing: &Path) -> Option<Version> {
     let payload: serde_json::Value = serde_json::from_str(&envelope.payload).ok()?;
     Version::parse(payload.get("version")?.as_str()?).ok()
 }
-/// 公開した試験版の署名つきの更新情報（`directory` の `UPDATER_FILE`）を、試験版の置き場（固定のタグの Release）へ上書きで置く物として
+/// 更新情報の置き場の種類（正式版は `updater-stable`、試験版は `updater-beta`）。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ChannelKind {
+    Stable,
+    Beta,
+}
+
+/// 公開した版の署名つきの更新情報（`directory` の `UPDATER_FILE`）を、その版の置き場（固定のタグの Release）へ上書きで置く物として
 /// `output` へ写す。写すのは原本のバイト列そのままで、再署名しない（秘密鍵に触れない）。
 ///
-/// - 版は試験版の形（`is_beta_version`）。正式版や形の違う版は置き場に載せない。
+/// - 版の形は置き場の種類に合わせる。stable はプレリリース識別子の無い版、beta は試験版の形（`is_beta_version`）だけ。
 /// - 置く前に、公開鍵だけで署名・版・配布物の大きさと SHA-256・梱包の中身を `verify` と同じに確かめる
 ///   （Draft のあとに Release の資産が差し替えられても、公開した今の物で確かめ直す）。
-/// - `existing`（今の置き場の更新情報）の版が今の版以上なら、置き換えず何も書かない（古い試験版を後から公開しても、置き場を戻さない）。
+/// - `existing`（今の置き場の更新情報）の版が今の版以上なら、置き換えず何も書かない（古い版を後から公開しても、置き場を戻さない）。
 ///   `existing` が読めなければ、壊れた置き場を直すつもりで置く。この比べは戻し防止の目安で、署名の確かめではない
 ///   （アプリが署名を確かめる）。
-fn beta_channel(
+fn update_channel(
+    kind: ChannelKind,
     version: &Version,
     directory: &Path,
     public_key: [u8; 32],
@@ -1209,11 +1148,20 @@ fn beta_channel(
 ) -> Result<()> {
     let destination = output.join(UPDATER_FILE);
     remove_if_present(&destination)?;
-    if !is_beta_version(version) {
-        return Err(format!(
-            "ベータ版の置き場に載せられないバージョンです: {version}（プレリリース識別子は alpha.N・beta.N・rc.N の 1 つ）"
-        )
-        .into());
+    match kind {
+        ChannelKind::Beta if !is_beta_version(version) => {
+            return Err(format!(
+                "ベータ版の置き場に載せられないバージョンです: {version}（プレリリース識別子は alpha.N・beta.N・rc.N の 1 つ）"
+            )
+            .into());
+        }
+        ChannelKind::Stable if !version.pre.is_empty() => {
+            return Err(format!(
+                "stable の置き場に載せられないバージョンです: {version}（プレリリース識別子の無い版）"
+            )
+            .into());
+        }
+        _ => {}
     }
     verify(version, directory, public_key)?;
     let source = directory.join(UPDATER_FILE);
@@ -1236,7 +1184,11 @@ fn beta_channel(
     let temporary = output.join(format!("{UPDATER_FILE}.tmp"));
     fs::write(&temporary, &bytes)?;
     fs::rename(temporary, destination)?;
-    println!("ベータ版の置き場に {version} を置きます");
+    let place = match kind {
+        ChannelKind::Stable => "stable",
+        ChannelKind::Beta => "ベータ版",
+    };
+    println!("{place} の置き場に {version} を置きます");
     Ok(())
 }
 fn keygen(output: &Path) -> Result<String> {

@@ -2,7 +2,7 @@
 
 [日本語](../INSTALL.md)
 
-Download from [Releases](https://github.com/puetsua/Pigmentra/releases). Windows (64-bit) has two distribution formats, an installer and a zip. An extension for Claude Desktop (`.mcpb`) is attached too. Linux has tar.gz files (x86_64, and an experimental ARM build) ([below](#linux)). macOS is not supported.
+Download from [Releases](https://github.com/puetsua/Pigmentra/releases). Windows (64-bit) has two distribution formats, an installer and a zip. An extension for Claude Desktop (`.mcpb`) is attached too. Linux and macOS are not supported.
 
 - `pigmentra-<version>-x86_64-pc-windows-msvc-setup.exe` (installer): installs per user without administrator privileges. The default destination is `%LOCALAPPDATA%\Programs\Pigmentra` (changeable), with a Start menu entry and optional `.pgt` file association. 
   - Uninstall through Settings → Apps; you will be asked whether to remove settings and recovery data as well (they remain if no prompt is shown). Things you made are removed in neither case ([table below](#uninstalling-and-your-data)).
@@ -13,26 +13,13 @@ Download from [Releases](https://github.com/puetsua/Pigmentra/releases). Windows
 
 Both include the command-line program `pigmentra-cli.exe` ([usage](CLI.md)), `README.md` and a `docs` folder (English under `docs/en`) with this document, so they can be read offline.
 
-## Linux
-
-- `pigmentra-<version>-x86_64-unknown-linux-gnu.tar.gz`: for x86_64 Linux.
-- `pigmentra-<version>-aarch64-unknown-linux-gnu-experimental.tar.gz`: an experimental build for ARM (aarch64) Linux. It has not been run on real ARM hardware.
-
-Extract either one and run `pigmentra`; no installation is needed. It also contains the command-line program `pigmentra-cli` ([usage](CLI.md)), `README.md`, the full license texts, and a `docs` folder with this document (English under `docs/en`).
-
-To show it in the application menu, run `./install-desktop-entry.sh` inside the extracted folder (it registers it for the current user only, without root). It adds a menu entry (`~/.local/share/applications/pigmentra.desktop`) with an icon, which starts `pigmentra` in the extracted folder. Run it again after moving the folder. `./install-desktop-entry.sh --remove` unregisters it.
-
-The window opens through X11, so on a Wayland desktop it runs on XWayland (it cannot start on a Wayland-only environment without XWayland). A GPU driver is required. File dialogs require a D-Bus session, `xdg-desktop-portal`, and a portal backend for your desktop; yes/no confirmations (such as discarding unsaved changes) need `zenity`, and without it actions that need the confirmation are cancelled. See [the Linux section of BUILDING](BUILDING.md#linux-experimental) for details.
-
-The Linux app does not update itself (it neither downloads nor replaces anything). If you answer Yes to the first question, it asks GitHub for the latest version at each launch (or by hand with Help → Check for Updates…); when a new version exists, the Help heading shows an indicator and “Open the Pigmentra x.y.z release” opens that version's release page. Extract the new tar.gz again to update. If you extract it to another folder, run `./install-desktop-entry.sh` there again so the menu starts the new version. Your settings and projects are kept.
-
 ## Updates
 
 On first launch, the application asks whether to check for updates at startup. Only choosing Yes enables a request to GitHub for the latest version on each launch. Change this at any time with Check for Updates at Startup in the Updates category of Edit → Settings…, or check manually through Help → Check for Updates….
 
 Turning on Use Beta Versions in the Updates category of Edit → Settings… also offers beta versions (versions with an `alpha`, `beta` or `rc` identifier, such as `0.4.0-rc.1`) and recommends the newer of the stable release and the beta. It is off by default, and while off only stable releases are considered. While you run a beta, the status bar shows “Beta” to the left of the version. The app never updates to an older version, so after turning the setting off, nothing is offered until the next stable release is newer than the version you run.
 
-When a new version is available, the Help heading shows an indicator. On Windows installed through the installer, “Update to Pigmentra x.y.z” downloads, verifies, and installs the update, asking you to save first if there are unsaved changes. Downloads are used only after verifying the signed update metadata's signature, size, and SHA-256. Portable Windows ZIP distributions and Linux open the release page instead. Applications built from source do not have update items (Check for Updates… in the Help menu and Updates in Settings); only distribution builds embed the update public key.
+When a new version is available, the Help heading shows an indicator. On Windows installed through the installer, “Update to Pigmentra x.y.z” downloads, verifies, and installs the update, asking you to save first if there are unsaved changes. Downloads are used only after verifying the signed update metadata's signature, size, and SHA-256. Portable Windows ZIP distributions open the release page instead. Applications built from source do not have update items (Check for Updates… in the Help menu and Updates in Settings); only distribution builds embed the update public key.
 
 When another window of the installed Pigmentra is open, the update does not start and the app says “Another Pigmentra is running” (the installer cannot replace an executable that is in use). The downloaded installer is kept: close the other windows and press “Update and restart” again to install it right away. In a silent run the installer waits up to 60 seconds for the executable to be released; if it is still in use, it exits without changing anything. The application's own update runs the installer with `/RUN`, and then the application that is already installed is started again (a silent run without `/RUN` does not start it).
 

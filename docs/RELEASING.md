@@ -1,10 +1,8 @@
 # 配布の手順
 
-Windows x86_64 MSVC の zip とインストーラー（NSIS の setup.exe）と、Linux x86_64 の tar.gz（試用。`release.yml` の入力 `linux` は入が既定）と、Linux ARM（aarch64）の tar.gz（試作。実機では確かめていません。入力 `linux_arm` は入が既定。ビルドが落ちても配布は止まらず、載せません）を出します。macOS は試作として、署名なし（ad-hoc の署名だけ）の `Pigmentra.app` の zip を出します
-（[macOS の試作](#macos-の試作)。入力 `macos` は入が既定で、切にすると載せません。試作なので、ビルドが落ちても配布は止まらず、Windows だけで出します。[macOS（試作）が落ちたとき](#macos試作が落ちたとき)）。AppImage は対象外です。
+Windows x86_64 MSVC の zip とインストーラー（NSIS の setup.exe）、Claude Desktop の拡張（`.mcpb`）を出します。Linux と macOS には対応していません。
 実行ファイル・インストーラーのコード署名は、[SignPath Foundation への申し込み](#コード署名signpath-foundation)が通るまで付けません（署名なしで出します）。
-ビルドには Rust stable、Python 3.10 以降、各 OS の C/C++ ビルド環境が必要です。Windows のインストーラーには NSIS 3 も要ります。macOS の .app は macOS の上でだけ作れます（Xcode Command Line Tools の `lipo`・`codesign` など）。Linux の実行環境は [BUILDING.md の「Linux（試用）」](BUILDING.md#linux試用)を参照してください。
-Ubuntu 22.04 で作るため、これより古い glibc 環境での動作は保証しません。
+ビルドには Rust stable、Python 3.10 以降、Windows の C/C++ ビルド環境が必要です。Windows のインストーラーには NSIS 3 も要ります。
 
 Linux の既存依存 `wayland-protocols-plasma` と `wayland-protocols-misc` の protocol XML は LGPL-2.1-or-later で、実行ファイルには
 そこから生成された結びつきが入ります。`tools/licenses-reviewed.json` で両方に `LGPL-2.1-or-later` を選び、全文（`COPYING.LIB`）と
@@ -62,23 +60,20 @@ AI のアシスタント向けのプラグイン（`plugin/.claude-plugin/plugin
 プラグインは Release に載せず、`main` の `plugin/` と根の `.claude-plugin/marketplace.json` から配ります（Claude Code はこの `version` が変わったときに新しいバージョンを入れます）。
 バージョンは SemVer です。ベータ版（kind=prerelease）は `0.1.0-rc.1` のように、プレリリース識別子を `alpha.N`・`beta.N`・`rc.N`（N は整数）の 1 つにします。
 この形にすると、`rc.2` < `rc.10` < 正式版の順に並び（`rc10` のようにつなげると辞書順で `rc10` < `rc2` になるので認めません）、アプリの「ベータ版を使う」の設定が見つけられます
-（[ベータ版の置き場](#ベータ版の置き場)）。stable は識別子を含むバージョンを使えません。`cargo xtask preflight --kind prerelease` がバージョンの形を確かめます。
+（[更新情報の置き場](#更新情報の置き場)）。stable は識別子を含むバージョンを使えません。`cargo xtask preflight --kind prerelease` がバージョンの形を確かめます。
 
 ```sh
 cargo xtask build --target x86_64-pc-windows-msvc --release
 cargo xtask bundle --target x86_64-pc-windows-msvc
 cargo xtask installer --target x86_64-pc-windows-msvc
-cargo xtask symbols --target x86_64-pc-windows-msvc   # Windows だけ。PDB の付属物（下の「PDB の付属物」）
 cargo xtask mcpb --target x86_64-pc-windows-msvc      # Windows だけ。Claude Desktop に入れる拡張（下の「Claude Desktop の拡張（.mcpb）」）
-# Linux では target を x86_64-unknown-linux-gnu に替える（installer は Windows だけ）。Linux の ARM（試作）は aarch64-unknown-linux-gnu（ARM の Linux の上で。クロスコンパイルはしません）
-# macOS（macOS の上で）は target を universal-apple-darwin にする: build が Apple Silicon と Intel の 2 つをビルドして lipo で 1 つにし、bundle が .app を作って zip にする
 cargo xtask updater-json --version 0.1.0-rc.1 --assets target/dist
 ```
 
 `bundle` と `installer` は直前に同じコミットからビルドした release 実行ファイルを使います。古いビルドを使わないでください。
 `bundle` と `installer` は `target/dist` に過去のバージョンを残すので、手元で出すときは `target/dist` を空にしてから作ります。
-違うバージョンや余分なファイルが残っていると `updater-json` が拒否します（PDB の付属物 `pigmentra-<バージョン>-x86_64-pc-windows-msvc-pdb.zip` の名前だけは例外。CI は毎回まっさらです）。
-出力は `target/dist/pigmentra-<バージョン>-<target>.zip`（または `.tar.gz`。Linux の ARM は `pigmentra-<バージョン>-aarch64-unknown-linux-gnu-experimental.tar.gz`。macOS は `pigmentra-<バージョン>-macos-universal-experimental.zip`）と、Windows の `pigmentra-<バージョン>-x86_64-pc-windows-msvc-setup.exe`、`symbols` を走らせたときの PDB の付属物、`mcpb` を走らせたときの `.mcpb`。
+違うバージョンや余分なファイルが残っていると `updater-json` が拒否します（配布物ではない付属物の `.mcpb` の名前だけは例外。CI は毎回まっさらです）。
+出力は `target/dist/pigmentra-<バージョン>-x86_64-pc-windows-msvc.zip`、Windows の `pigmentra-<バージョン>-x86_64-pc-windows-msvc-setup.exe`、`mcpb` を走らせたときの `.mcpb`。
 実行ファイル（アプリの `pigmentra` と、コマンドラインと MCP サーバーの `pigmentra-cli`。`build` が同じ命令でビルドします）、LICENSE、操作・動作環境を含む README（日英）、THIRD_PARTY.md、対象別の DEPENDENCIES.md と許諾全文、使う人向けの `docs/`（`docs/en/` を含む）を
 同梱します（インストーラーも同じ物を入れます）。文書は配布物の中でもフォルダつきの `docs/GUIDE.md`・`docs/en/GUIDE.md` の名前で入るので、README からの相対のリンクがそのまま効きます。
 開発の手順（`docs/DEVELOPMENT.md`・`docs/RELEASING.md`）は入れません。入れる物の一覧は `crates/xtask/src/main.rs` の `BUNDLED_DOCS` と `LEFT_OUT_DOCS` の 1 か所で、
@@ -91,13 +86,14 @@ cargo xtask updater-json --version 0.1.0-rc.1 --assets target/dist
 `xtask` 自体は配りません。独自の `CARGO_TARGET_DIR` は使わず、出力を `target/` に揃えてください。
 
 `updater-json` の入力は、そのバージョンの配布物だけを置いた専用フォルダです。違うバージョンや余分なファイルは拒否します
-（PDB の付属物は、名前が完全一致の 1 つだけ許し、更新情報には載せません）。
+（`.mcpb` は、名前が完全一致の 1 つだけ許し、更新情報には載せません）。
 Windows の zip があるのにインストーラーが無いバージョンも拒否します（インストーラーで入れたアプリは、更新にインストーラーを使うので、並べて出します）。
-更新情報（schema 1）には、zip・tar.gz を対象の三つ組（`x86_64-pc-windows-msvc` など）で、インストーラーを別の鍵 `x86_64-pc-windows-msvc-setup` で、Linux の ARM の tar.gz を鍵 `aarch64-unknown-linux-gnu` で、macOS の zip を鍵 `universal-apple-darwin` で載せます。
+更新情報（schema 1）には、Windows の zip を対象 `x86_64-pc-windows-msvc` で、インストーラーを別の鍵 `x86_64-pc-windows-msvc-setup` で載せます。
 ファイル名は `updater-v1.json`（schema の番号入り。[更新情報の互換](#更新情報の互換)を参照）。
-URL は `https://github.com/puetsua/Pigmentra/releases/download/<バージョン>/<配布物名>` に固定です。アプリが更新情報を取る場所は
-`https://github.com/puetsua/Pigmentra/releases/latest/download/updater-v1.json`（GitHub の「最新の Release」。下書き・プレリリースは含みません）です。
-設定「ベータ版を使う」を入れたアプリは、これに加えて固定のタグの置き場（`releases/download/updater-beta/updater-v1.json`）も見ます。
+URL は `https://github.com/puetsua/Pigmentra/releases/download/<バージョン>/<配布物名>` に固定です。アプリが正式版の更新情報を取る場所は
+固定のタグの置き場 `https://github.com/puetsua/Pigmentra/releases/download/updater-stable/updater-v1.json` です
+（配布の Release の付属物には `updater-v1.json` を載せません。下の「更新情報の置き場」）。
+設定「ベータ版を使う」を入れたアプリは、これに加えて `releases/download/updater-beta/updater-v1.json` も見ます。
 フォークから配る場合は、更新クレートの `RELEASE_BASE`・`UPDATER_URL` も変更してビルドします。
 署名なしの JSON は検査専用で、更新クレートは受理しません。
 
@@ -142,15 +138,6 @@ macOS の対象は `tools/dist-targets.json` の `experimental: true` です。�
 確かめること（GitHub の設定で、リポジトリの外なのでここでは確かめられません）: main の ruleset の必須のステータスチェックに、macOS のジョブ（名前に `universal-apple-darwin` を含む「配る物のビルド」）が入っていないこと。
 入っていると、macOS が落ちた PR はマージできません。入れないのが決めです。
 
-### PDB の付属物
-
-クラッシュの記録は各フレームの番地と実行ファイルの基底の番地（`Image base`）を書くので、配布物の PDB があれば、同じバージョンの関数名・行へ引けます。
-`.github/workflows/dist-build.yml` の Windows のビルドは、`cargo xtask build` の前に `CARGO_PROFILE_RELEASE_DEBUG=line-tables-only`・`CARGO_PROFILE_RELEASE_STRIP=none` を環境に置き
-（命令は変えず、行番号つきの PDB を実行ファイルとは別に作る）、`cargo xtask installer` のあとに `cargo xtask symbols` で `pigmentra.pdb` だけを入れた
-`pigmentra-<バージョン>-x86_64-pc-windows-msvc-pdb.zip` を `target/dist` に作ります。Release の付属物としては載りますが、zip・インストーラーには入らず、
-更新の対象ではありません（署名つきの更新情報に載せず、アプリは取りに行きません）。`verify` は、通常のファイルで、空でなく、大きさの上限内で、中身が `pigmentra.pdb` だけであることを見ます。
-`symbols` は PDB を調べる前に前回の付属物を消すので、ビルドし直しに失敗したあとで古い PDB が残りません。
-
 ### Claude Desktop の拡張（.mcpb）
 
 `cargo xtask mcpb --target x86_64-pc-windows-msvc` が、`target/dist/pigmentra-<バージョン>-x86_64-pc-windows-msvc.mcpb` を作ります（`build` のあとに。`pigmentra-cli.exe` を使います）。
@@ -158,7 +145,7 @@ macOS の対象は `tools/dist-targets.json` の `experimental: true` です。�
 対象は `win32` だけ。実行ファイルは標準入出力を起動中のアプリの受け口へつなぐ中継で、ツールの一覧は書かず `tools_generated` にして、アプリが `tools/list` で返す物を正本にします）・アイコン（アプリのロゴの PNG）・`LICENSE`・コマンドラインの許諾の全文（`DEPENDENCIES.md`・`THIRD_PARTY_LICENSES.txt`。
 `tools/third-party.py --package pigmentra-cli --built-with pigmentra-app --bundle`。実行ファイルはアプリと 1 回のビルドで作り機能が合わさるので、そのビルドでの `pigmentra-cli` の部分木で数えます）・実行ファイル 1 つです。ロゴを替えるときは `crates/xtask/src/main.rs` の `MCPB_LOGO` を替えます。
 
-PDB の付属物と同じく、Release に載せるだけで、更新の対象ではありません。署名つきの更新情報には載せず（アプリは取りに行かず、インストールした拡張は、新しい `.mcpb` を入れ直して替えます）、
+更新の対象ではない付属物で、Release に載せるだけです。署名つきの更新情報には載せず（アプリは取りに行かず、インストールした拡張は、新しい `.mcpb` を入れ直して替えます）、
 `updater-json` はこの名前（バージョンと対象が今のバージョンと一致する 1 つ）だけを知って読み飛ばし、`verify` は中身の形（一覧のファイルだけで、manifest が今のバージョン・実行ファイルを指す）を見ます。
 `dist-build.yml` の Windows のビルドが `xtask mcpb` を走らせ、`target/dist/*` ごと成果物・Release の付属物になります。
 manifest は公式の検証（`npx @anthropic-ai/mcpb validate manifest.json`）が通ることを確かめています。Windows の実機では、アプリの設定「外からの操作を受ける」を入れてから Claude Desktop に入れて、ツールが並び、アプリの文書を操作できることを、バージョンごとに 1 回確かめてください。
@@ -259,23 +246,22 @@ cargo xtask preflight --only version --kind prerelease
   その PR の CI が成功しているかだけを確かめます（ビルドし直しません。README の CI の印はこの結果です）。
   PR の CI（`ci.yml`）は、main 向けの、同じリポジトリのブランチからの PR のときだけ、テストのジョブと並べて「配る物のビルド」
   （`dist-plan` → `dist`）を走らせます（待ち時間は延びません）。フォークの PR ではビルドしません。
-- ビルドの手順は `.github/workflows/dist-build.yml` の 1 つで、`ci.yml` と `release.yml` の両方が呼びます。対象の並びは `tools/dist-targets.json` の 1 か所です
-  （Windows は常に。Linux の `x86_64-unknown-linux-gnu`・Linux の ARM の `aarch64-unknown-linux-gnu`（試作。台は `ubuntu-22.04-arm`）・macOS の `universal-apple-darwin` は、入力 `linux`・`linux_arm`・`macos` が既定で入なので、PR の CI でもビルドします
-  （配布で切にできるのは入力だけ。切にした配布は、その対象を除いて、CI の成果物を受け取るか、ビルドします。試作は ARM の Linux と macOS で、落ちても配布は止まりません）。対象を追加したら、この一覧と、必要なら入力を直します。`cargo xtask preflight` の `targets`・`workflows` が食い違いを断ります）。
-  macOS の対象は macOS の runner（`macos-14`）でビルドし、一覧の `rust_targets`（Apple Silicon と Intel の 2 つ）を runner へ入れます。手順は 診断用の ID（`tools/dist.py revision`）→ `cargo xtask preflight --target <対象>` → `cargo xtask build --release`（PR の CI と dry-run=false の配布は `--require-update-key` も付け、公開鍵が空なら止めます）
-  → `bundle`（macOS は .app の組み立て・署名・zip）→ `installer`（Windows。先に NSIS 3.11 を確かめます）→ `mcpb`・`symbols`（Windows）→ 目録（`tools/dist.py catalog`）→ 成果物のアップロードです。
+- ビルドの手順は `.github/workflows/dist-build.yml` の 1 つで、`ci.yml` と `release.yml` の両方が呼びます。対象の並びは `tools/dist-targets.json` の 1 か所で、いまは Windows（`x86_64-pc-windows-msvc`）だけです。
+  対象を追加したら、この一覧と、必要なら `release.yml` の入力を直します（`cargo xtask preflight` の `targets`・`workflows` が食い違いを断ります）。
+  手順は 診断用の ID（`tools/dist.py revision`）→ `cargo xtask preflight --target <対象>` → `cargo xtask build --release`（PR の CI と dry-run=false の配布は `--require-update-key` も付け、公開鍵が空なら止めます）
+  → `bundle` → `installer`（Windows。先に NSIS 3.11 を確かめます）→ `mcpb`（Windows）→ 目録（`tools/dist.py catalog`）→ 成果物のアップロードです。
 - 成果物の名前は `dist-<木>-<対象>`（保存 14 日）。木は `git rev-parse HEAD^{tree}` で、PR の CI は merge の commit の木です。中に `catalog.json`
   （木・commit・アプリに埋めた ID の元の commit・バージョン・対象・組み込んだ更新用の公開鍵・各ファイルの SHA-256 と大きさ・rustc・runner）が入ります。
 - アプリのバージョンの表示（「0.4.0 · a1b2c3d」）とクラッシュ報告の `Git:` の ID は、PR の CI では**PR の先頭の commit**です。PR の CI がビルドするのは merge の commit
   （`refs/pull/N/merge`）で、main にもタグにも入らず、PR を閉じたあとに参照できる保証が無いためです。昇格の条件で、PR の先頭の commit の木は成果物の木（＝配る参照の木）と同じなので、
   ID は配る物と同じ木の commit を指します。目録の `commit` はビルドした merge の commit、`revision` が ID の元の commit です。配布がビルドする場合は dispatch した commit です。
 - `release.yml` は、最初に `plan`（対象と、dispatch した参照の木）と `find`（探す）を走らせます。`find` は、その木の成果物を、次の**全部**を満たす実行の中から探します。
-  - `.github/workflows/ci.yml` の `pull_request` の実行で、完了して成功（全部のジョブが `success`。`skipped` も受け取らない。ただし試作の対象（Linux の ARM・macOS）のジョブの失敗は数えない）、同じリポジトリのブランチからの実行
+  - `.github/workflows/ci.yml` の `pull_request` の実行で、完了して成功（全部のジョブが `success`。`skipped` も受け取らない。ただし試作の対象（`experimental: true`）のジョブの失敗は数えない）、同じリポジトリのブランチからの実行
   - その実行の `head_sha`（PR の先頭の commit）の木が、GitHub の API で確かめて、成果物の名前の木と同じ
   - 成果物が期限切れでなく、GitHub が記録した digest があって落とした zip と同じ（digest の記録が無い成果物は確かめようが無いので受け取らない）で、目録の木・対象・組み込んだ公開鍵（いまのリポジトリ変数と同じ）・各ファイルの SHA-256 が合う
-  - 全部の対象が同じ 1 つの実行にそろっている（試作の対象（Linux の ARM・macOS）は、その実行に成果物があって目録が合うときだけ載せ、無ければ載せずに受け取る）
-- そろえば `build`（ビルド）を飛ばし、`metadata` が目録の SHA-256 をもう一度確かめて `target/dist` に集めます（取り込む成果物は、`plan` の出力 `pattern` で、今回の対象の一覧の物だけに絞ります。入力 `macos` を切にした配布は、CI に macOS の成果物があっても取り込みません）。そこから先（未署名の更新情報の確認・リリースの下書きの署名と作成）はビルドした場合と同じです。
-  そろわなければ（木が違う・期限切れ・成功でない・Linux を追加した・鍵が変わった・API が失敗した）、いつもどおり同じ手順でビルドします。理由は実行の Summary に 1 行ずつ出ます。
+  - 全部の対象が同じ 1 つの実行にそろっている（試作の対象は、その実行に成果物があって目録が合うときだけ載せ、無ければ載せずに受け取る）
+- そろえば `build`（ビルド）を飛ばし、`metadata` が目録の SHA-256 をもう一度確かめて `target/dist` に集めます（取り込む成果物は、`plan` の出力 `pattern` で、今回の対象の一覧の物だけに絞ります）。そこから先（未署名の更新情報の確認・リリースの下書きの署名と作成）はビルドした場合と同じです。
+  そろわなければ（木が違う・期限切れ・成功でない・対象を追加した・鍵が変わった・API が失敗した）、いつもどおり同じ手順でビルドします。理由は実行の Summary に 1 行ずつ出ます。
   入力 `rebuild` を入にすると、探さずに必ずビルドします。
 - 配布のワークフロー（`release.yml`・`dist-build.yml`）はキャッシュを使いません（Actions のキャッシュ・rust-cache・sccache）。汚染されたキャッシュが配る物に入る道を作らないためで、
   `cargo xtask preflight` の `workflows` が確かめます。PR の CI のテストのジョブは今までどおりキャッシュを使います。
@@ -299,56 +285,36 @@ cargo xtask preflight --only version --kind prerelease
 
 手元で受け取りの条件を確かめるには、`python3 tools/test-dist.py`（GitHub の API を偽の窓口に置き換えたテスト）を回します。
 
-## ベータ版の置き場
+## 更新情報の置き場
 
-ベータ版（kind=prerelease の Release）は、`releases/latest` に出ません。設定「ベータ版を使う」を入れたアプリが見つけられるように、
-公開したベータ版の署名つきの更新情報を、**固定のタグ `updater-beta` の Release** に原本のまま上書きで置きます。
+配布の Release（正式版・試験版のどちらも）の付属物には `updater-v1.json` を載せません。公開した Release の署名つきの更新情報を、
+**固定のタグの Release** に置きます。
 
-- アプリ（`pigmentra-update` の `UpdateClient::check_channels`）は、設定が入のとき、stable の置き場（`releases/latest/download/updater-v1.json`）と
-  ベータ版の置き場（`releases/download/updater-beta/updater-v1.json`）を両方取り、**今のバージョンより新しい方**を勧めます。どちらも同じ鍵・同じ検証です
-  （署名・形式・バージョン・対象・大きさ・SHA-256）。同じバージョンが両方にあれば stable を勧め、バージョンを下げる更新は勧めません。
-- 切のときは stable の置き場だけを見ます。stable の更新情報にベータ版のバージョンが載っていても受けません。ベータ版を入れていた人が設定を切っても、
-  次の stable が今のバージョンより新しくなるまでは何も勧めません（ベータ版から正式版へ戻るのは、そのとき）。
-- stable が出れば `releases/latest` が切り替わります。置き場は何もしなくてよく、ベータ版を使う人にも、ベータ版より新しい stable が見えます。
-- 確かめの途中で設定を切ると、その確かめはベータ版の結果だけを捨て、stable の結果で答えます（今のバージョンより新しい stable があれば勧めます。「最新」と言うのは stable も新しくないときだけ）。
-  ダウンロード中のベータ版は取り消し、転送が済んだあとの確かめ・書き込みの間に切った場合も受けません。落とし済みのベータ版は、置き場のインストーラーも消します。
+- 正式版は `updater-stable`（`releases/download/updater-stable/updater-v1.json`）、試験版は `updater-beta`（`releases/download/updater-beta/updater-v1.json`）です。
+- 置き場の Release は prerelease で、「最新の Release」にしません（`releases/latest` を置き場へ指させないため。毎回付け直します）。
+- 公開（published）のときに `.github/workflows/update-channel.yml` が動き、公開した Release の配布物をすべて取り、署名・バージョン・大きさ・SHA-256・梱包の中身を確かめ直して、
+  environment `release` の秘密鍵で更新情報に署名し、`cargo xtask verify` を通してから、`cargo xtask channel --kind stable|beta` で置き場の `updater-v1.json` を上書きします（初めてなら Release を作ります）。
+  Draft のうちは置き場を動かしません。`release.yml` は下書きを作るときにも同じ鍵で署名して `verify` しますが、`updater-v1.json` は下書きの付属物に含めません。
+- `xtask channel` の規則:
+  - 版の形は置き場の種類に合わせます。stable はプレリリース識別子の無い版、beta は `alpha.N`・`beta.N`・`rc.N` の形だけ。
+  - 置き場の今の更新情報のバージョンが今のバージョン以上なら、置き換えません（古い版を後から公開しても、置き場が戻りません）。今の置き場が読めなければ、直すつもりで置きます。
+    この比べは戻し防止の目安で、署名の確かめではありません（アプリが署名を確かめます）。
+  - ワークフローは、置き場の Release がまだ無いとき（`release not found`）だけ新しく作ります。取得の失敗など、ほかの失敗は止めます（置き場のバージョンを見ずに上書きしないため）。
+  - 失敗したときは、Actions の「Re-run」で同じ公開に対してやり直せます。置き場の Release を手で消したり、prerelease の印を外したりしないでください
+    （外すと `releases/latest` が置き場を指します。次の公開で付け直されます）。
+
+アプリ（`pigmentra-update` の `UpdateClient::check_channels`）の確かめ:
+
+- 正式版の置き場（`updater-stable`）を見ます。設定「ベータ版を使う」が入のときは試験版の置き場（`updater-beta`）も取り、**今のバージョンより新しい方**を勧めます。
+  どちらも同じ鍵・同じ検証です（署名・形式・バージョン・対象・大きさ・SHA-256）。同じバージョンが両方にあれば stable を勧め、バージョンを下げる更新は勧めません。
+- 切のときは stable の置き場だけを見ます。ベータ版を入れていた人が設定を切っても、次の stable が今のバージョンより新しくなるまでは何も勧めません。
+- 確かめの途中で設定を切ると、その確かめはベータ版の結果だけを捨て、stable の結果で答えます。ダウンロード中のベータ版は取り消し、転送が済んだあとの確かめ・書き込みの間に切った場合も受けません。落とし済みのベータ版は、置き場のインストーラーも消します。
 - 失敗の理由（通信できない・検証を通らない）は stable の取得で決めます。ベータ版の置き場が引けないこと（まだ 1 つも出していない間はいつもそうです）は、理由に混ぜません。
 - ベータ版の置き場が引けない（まだ 1 つも出していない間も含む）・署名が合わない・対象の配布物が無いときは、stable の結果だけで答えます。
   逆に stable が引けないときは、新しいベータ版が見つかればそれを勧め、見つからなければ「最新」とは答えずに失敗を伝えます。
+- stable が出れば `updater-stable` の置き場が切り替わります。`releases/latest` は配布の Release のままです。ベータ版を使う人にも、ベータ版より新しい stable が見えます。
 
-### 置き場の決め方の比べ
-
-| 候補 | 認証なしで引けるか | 回数の上限 | キャッシュ | 壊れにくさ | 署名との関係 | 公開の順・運用 |
-|---|---|---|---|---|---|---|
-| **固定のタグの Release の資産**（採用） | 引ける（stable の道と同じ種類の URL） | 無い（Web の配布の道で、API の回数制限の外） | 最初の応答は `no-cache`（stable の道で確かめた）。置き換えは資産の削除と再登録なので、古い写しが返る見込みは低い（置き換えの反映の遅れは測っていない） | アプリが決めた更新情報の形をそのまま返す。GitHub の API の JSON の形に依存しない | 原本の署名つきの更新情報。stable と同じ鍵・同じ形で、アプリは追加の仕組み無しに検証できる | 公開（published）のときに 1 回だけ上書き。リリースの下書きのうちは置き場が動かない。置き場の Release を 1 つ持つ |
-| GitHub の API で最新の prerelease を引く（`releases`） | 引ける（認証なし） | 認証なしは 1 時間 60 回・IP ごと。共有の回線の利用者がまとめて止まる | API の応答に依存 | Release の本文などを含む大きな JSON の形・ページ送り・並び（作成日順で stable と混ざる）に依存する | API の応答は署名の外。結局、更新情報を取る 2 回目の通信が要る | 下書きは認証が無いと見えない。置き場の更新の手間は要らない |
-| `releases.atom`（フィード）を読む | 引ける | 無い | フィードのキャッシュに依存 | XML の解析と依存の追加。項目から prerelease かを確実に見分けられる保証が無い | 署名の外の指し示しで、2 回目の通信が要る | 置き場の更新の手間は要らない |
-| リポジトリのファイル（`main` の raw）に置く | 引ける | 無い | 数分のキャッシュ | ファイル名は固定 | 署名つきの更新情報を置ける | 保護された `main` へワークフローが push することになり、PR 必須の運用と合わない |
-
-採った理由は、認証と API の回数に頼らず、署名つきの更新情報を原本のまま（再署名なし・秘密鍵に触れずに）置けて、アプリの検証が stable と 1 つで済むことです。
-失うものは、置き場の Release が 1 つ増えること（Releases の一覧に prerelease として出ます）と、置き換えの間の数秒に取得が失敗し得ることです
-（そのときの確かめは stable の結果で答えるので、更新が止まることはありません）。
-
-### ベータ版を出す手順
-
-1. 作業ブランチで `Cargo.toml` の workspace.package.version を `0.4.0-rc.1` のように `alpha.N`・`beta.N`・`rc.N` のバージョンにし、`Cargo.lock` を更新してコミットし、main 向けの PR を出します
-   （CI が配る物をビルドします。`cargo xtask preflight --kind prerelease` でバージョンの形も確かめられます）。
-2. Actions の「配布物の作成」を kind=prerelease で、まず作業のブランチから dry-run=true の試し運転をします。PR を main にマージしたあと、main から dry-run=false（environment の承認。`main` からだけ動かせます）で動かすと、
-   リリースの下書きが prerelease の印つきで出ます。
-3. 実機の確認のあとに下書きを公開します。**公開すると `beta-channel.yml` が動き**、公開した Release の配布物をすべて取り、公開鍵だけで署名・バージョン・大きさ・SHA-256・梱包の中身を確かめ直して
-   （`cargo xtask beta-channel`）、`updater-beta` の Release の `updater-v1.json` を上書きします（初めてなら Release を作ります）。
-   置き場の Release は毎回 prerelease・「最新の Release」にしない設定へ付け直すので、stable の `releases/latest` は動きません。
-4. 「ベータ版を使う」を入れたアプリが、次の更新の確かめで新しいベータ版を見つけます。入れていない人には何も変わりません。
-
-`xtask beta-channel` の規則:
-- バージョンは `alpha.N`・`beta.N`・`rc.N` の形だけ（正式版や別の識別子のバージョンは置き場に載せません）。
-- 置き場の今の更新情報のバージョンが今のバージョン以上なら、置き換えません（古いベータ版を後から公開しても、置き場が戻りません）。今の置き場が読めなければ、直すつもりで置きます。
-  この比べは戻し防止の目安で、署名の確かめではありません（アプリが署名を確かめます）。
-- ワークフローは、置き場の Release がまだ無いとき（`release not found`）だけ新しく作ります。取得の失敗など、ほかの失敗は止めます（置き場のバージョンを見ずに上書きしないため）。
-- 失敗したときは、Actions の「Re-run」で同じ公開に対してやり直せます。置き場の Release を手で消したり、prerelease の印を外したりしないでください
-  （外すと `releases/latest` が置き場を指します。次のベータ版の公開で付け直されます）。
-
-保証しないこと: 置き場の更新情報は署名つきの過去の物の再送を防げません（stable と同じ）。ベータ版の置き場への反映は、公開のあと、ワークフローが終わるまで（数分）かかります。
+保証しないこと: 置き場の更新情報は署名つきの過去の物の再送を防げません。置き場への反映は、公開のあと、ワークフローが終わるまで（数分）かかります。
 反映の遅れ（資産の置き換えから、取得する側に新しい中身が返るまで）は測っていません。
 
 ### 以前のバージョンとの違いと互換
@@ -373,7 +339,7 @@ macOS など対象を追加したバージョンの更新情報を、すでに�
 
 schema を上げるときは、旧 schema を読むクライアントが取得する更新情報を旧形式のまま残します。
 アプリが取る URL（`UPDATER_URL`）はファイル名に schema の番号を含みます。新しい schema は新しい名前（`updater-v2.json`）に置き、
-旧い `updater-v1.json` も同じ Release に置き続けてください（`UPDATER_FILE`・`UPDATER_URL`・`UPDATER_SCHEMA` を一緒に変えます）。
+旧い `updater-v1.json` も同じ置き場（固定のタグの Release）に置き続けてください（`UPDATER_FILE`・`UPDATER_URL`・`UPDATER_SCHEMA` を一緒に変えます）。
 
 ## 更新署名の鍵（初回だけ）
 
@@ -426,21 +392,21 @@ cargo xtask verify --version 0.1.0-rc.1 --assets target/dist --public-key <公�
 3. リポジトリの変数（Variables）`PIGMENTRA_UPDATE_PUBLIC_KEY` に公開鍵の hex を保存します。公開鍵は秘密ではありません。
    配る物のビルドが、この値をアプリへ組み込みます（main 向けの PR の CI のビルドと、dry-run=false の配布のビルドでは、空だと止まります。成果物の目録にも載り、変数を変えると、PR の CI の成果物は受け取らずビルドし直します）。
    draft ジョブは署名の直後にこの公開鍵で `verify` を実行し、通らなければリリースの下書きを作りません。
+   更新情報の置き場を更新する `update-channel.yml` も、この environment `release` の秘密鍵を使って署名し直します。
 4. Actions の「配布物の作成」を開き、kind を prerelease または stable にします。
    バージョンが `0.4.0-rc.1` のようなベータ版なら prerelease、`0.4.0` のようにプレリリース識別子のない正式版の形なら **stable** を選びます。
    kind の既定は prerelease なので、正式版の形のバージョンを既定のまま動かすと preflight の version で止まります（止まるのはリリースの下書きを作る前です）。
    動かすブランチは、dry-run=true の試し運転なら配布対象のブランチを選べます。**dry-run=false は `main` からだけ**です（リリースの下書きのジョブが environment `release` を使い、1. の制限に合わないブランチからは environment に断られます）。
    なので本番は、PR を main にマージして CI の確かめが済んでから動かします。
-5. 最初は **dry-run=true（既定。リリースの下書きを作らない試し運転）** で実行します。同じ木の物が main 向けの PR の CI にあれば受け取り（[配る物をビルドする場所と、受け取る道](#配る物をビルドする場所と受け取る道)）、無ければ Windows と macOS（`linux` が入なら Linux も。`macos` を切にすれば macOS は除く）をビルドし、未署名 JSON を含む `release-preview` artifact を作ります。secret に触れず、Release は作りません。
-6. artifact を取得し、ビルドした OS（Windows と macOS。入力 `linux` を入にしたときは Linux も）で展開・起動・同梱文書・許諾全文を確認します。Linux 実行ファイルには実行権限があります。
-   Windows はインストーラーで、インストール・起動・更新（前のバージョンのインストーラーで入れた上に入れる）・アンインストールを通します。macOS は zip を展開して `codesign -dv`・`lipo -info`・起動を確かめ、README の手順（「このまま開く」）で開けること、ウィンドウが出て描けることを Mac の実機で 1 回確かめます。
-7. PR を main にマージしたあと、main から kind を合わせて dry-run=false で実行し、environment の承認を行います。署名付き JSON とアーカイブを **リリースの下書き（Draft Release）** にアップロードします。
+5. 最初は **dry-run=true（既定。リリースの下書きを作らない試し運転）** で実行します。同じ木の物が main 向けの PR の CI にあれば受け取り（[配る物をビルドする場所と、受け取る道](#配る物をビルドする場所と受け取る道)）、無ければ Windows をビルドし、未署名 JSON を含む `release-preview` artifact を作ります。secret に触れず、Release は作りません。
+6. artifact を取得し、Windows で展開・起動・同梱文書・許諾全文を確認します。
+   Windows はインストーラーで、インストール・起動・更新（前のバージョンのインストーラーで入れた上に入れる）・アンインストールを通します。
+7. PR を main にマージしたあと、main から kind を合わせて dry-run=false で実行し、environment の承認を行います。署名付きのアーカイブ（zip・setup.exe・.mcpb）を **リリースの下書き（Draft Release）** にアップロードします（`updater-v1.json` は下書きの付属物に含めません）。
    マージのあとの main の木（ファイルの中身）が PR の先頭の木と同じなら（`main-tested.yml` が確かめます）、PR の CI の成果物を受け取れます。違えば、いつもどおりビルドし直します（[配る物をビルドする場所と、受け取る道](#配る物をビルドする場所と受け取る道)）。
 8. 署名と各配布物の SHA-256・サイズはワークフローが公開鍵で確認済みです。下書きのタグと対象コミット、バージョン、prerelease の状態を確認します。
-   本文は空で作られるので、実機確認のあと、管理者が本文を書いて手で公開します。macOS の試作が載るバージョンは、署名がないこと・開き方・動作を確かめた環境・自動更新がないことも本文に書きます
-   （コード署名を付けるようになったら、README の「Code signing policy」の節へのリンクも本文に入れます。節の準備は[コード署名](#コード署名signpath-foundation)）。
-   **公開した時点で `releases/latest` が切り替わり、アプリの更新の確認がそのバージョンを見つけ始めます**（stable のみ。prerelease は `latest` に出ません）。
-   prerelease を公開すると `.github/workflows/beta-channel.yml` が動き、ベータ版の置き場を更新します（[ベータ版の置き場](#ベータ版の置き場)）。
+   本文は空で作られるので、実機確認のあと、管理者が本文を書いて手で公開します（コード署名を付けるようになったら、README の「Code signing policy」の節へのリンクも本文に入れます。節の準備は[コード署名](#コード署名signpath-foundation)）。
+   **公開すると `.github/workflows/update-channel.yml` が動き**、公開した Release の配布物を確かめ直して署名し、更新情報の置き場を更新します（stable は `updater-stable`、prerelease は `updater-beta`。[更新情報の置き場](#更新情報の置き場)）。
+   stable を公開した時点で `releases/latest` も切り替わります（prerelease は `latest` に出ません）。
 
 同時実行は 1 本です。実行中の処理は自動取消しません。既存の同じタグの Release は上書きしません。
 失敗後はリリースの下書きとタグの状態を確認してから再実行してください。非公開リポジトリでは認証と Actions の利用枠にも注意してください。

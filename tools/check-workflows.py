@@ -21,8 +21,8 @@ ROOT = Path(__file__).resolve().parents[1]
 FIXED_INPUTS = {'kind', 'dry-run', 'rebuild'}
 PINNED = re.compile(r'^[A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+@[0-9a-f]{40}$')
 DIST_BUILD = './.github/workflows/dist-build.yml'
-# 試験版の更新情報を固定のタグの Release へ置くワークフロー。アプリが取る場所の定数は更新クレートが持つ。
-BETA_CHANNEL = 'beta-channel.yml'
+# 正式版・試験版の更新情報を固定のタグの Release へ置くワークフロー。アプリが取る場所の定数は更新クレートが持つ。
+UPDATE_CHANNEL = 'update-channel.yml'
 UPDATE_LIBRARY = 'crates/pigmentra-update/src/lib.rs'
 
 
@@ -56,29 +56,36 @@ def library_constant(root, name):
     return found.group(1) if found else None
 
 
-def check_beta_channel(root, document):
-    """試験版の置き場へ更新情報を置くワークフローの決まり。"""
+def check_update_channel(root, document):
+    """正式版・試験版の置き場へ更新情報を置くワークフローの決まり。"""
     problems = []
     on = triggers(document)
     if set(on) != {'release'} or (on['release'] or {}).get('types') != ['published']:
-        problems.append(f'{BETA_CHANNEL}: release の published だけで動かす'
+        problems.append(f'{UPDATE_CHANNEL}: release の published だけで動かす'
                         '（Draft のうちは置き場を動かさない。prereleased は Draft からの公開では起こらない）')
     if (document.get('permissions') or {}) != {'contents': 'read'}:
-        problems.append(f'{BETA_CHANNEL}: 全体の権限は contents: read だけにする（書き込みはジョブに限る）')
-    tag = library_constant(root, 'BETA_CHANNEL_TAG')
-    name = library_constant(root, 'UPDATER_FILE')
-    if tag is None or name is None:
-        problems.append(f'{UPDATE_LIBRARY}: BETA_CHANNEL_TAG・UPDATER_FILE が読めません')
+        problems.append(f'{UPDATE_CHANNEL}: 全体の権限は contents: read だけにする（書き込みはジョブに限る）')
+    constants = {name: library_constant(root, name) for name in ('STABLE_CHANNEL_TAG', 'BETA_CHANNEL_TAG', 'UPDATER_FILE')}
+    if any(value is None for value in constants.values()):
+        problems.append(f'{UPDATE_LIBRARY}: STABLE_CHANNEL_TAG・BETA_CHANNEL_TAG・UPDATER_FILE が読めません')
         return problems
+    env = document.get('env') or {}
+    for name in ('STABLE_CHANNEL_TAG', 'BETA_CHANNEL_TAG'):
+        if env.get(name) != constants[name]:
+            problems.append(f'{UPDATE_CHANNEL}: env の {name} が {UPDATE_LIBRARY} の {name}（{constants[name]}）と違います')
     conditions = ' '.join(str(job.get('if', '')) for job in document['jobs'].values())
-    for needle in ('github.event.release.prerelease', f"github.event.release.tag_name != '{tag}'"):
+    for name in ('BETA_CHANNEL_TAG', 'STABLE_CHANNEL_TAG'):
+        needle = f"github.event.release.tag_name != '{constants[name]}'"
         if needle not in conditions:
-            problems.append(f'{BETA_CHANNEL}: 条件に {needle} がありません（試験版の Release だけで動かす。置き場の Release 自身では動かさない）')
-    if (document.get('env') or {}).get('CHANNEL_TAG') != tag:
-        problems.append(f'{BETA_CHANNEL}: env の CHANNEL_TAG が {UPDATE_LIBRARY} の BETA_CHANNEL_TAG（{tag}）と違います')
+            problems.append(f'{UPDATE_CHANNEL}: 条件に {needle} がありません（置き場の Release 自身では動かさない）')
     names = set(re.findall(r'updater-v[0-9]+\.json', json.dumps(document, ensure_ascii=False)))
-    if names != {name}:
-        problems.append(f'{BETA_CHANNEL}: 更新情報のファイル名が UPDATER_FILE（{name}）だけではありません: {sorted(names)}')
+    if names != {constants['UPDATER_FILE']}:
+        problems.append(f'{UPDATE_CHANNEL}: 更新情報のファイル名が UPDATER_FILE（{constants["UPDATER_FILE"]}）だけではありません: {sorted(names)}')
+    text = json.dumps(document, ensure_ascii=False)
+    if '--sign' not in text:
+        problems.append(f'{UPDATE_CHANNEL}: 更新情報に署名していません（updater-json --sign）')
+    if 'PIGMENTRA_UPDATE_PRIVATE_KEY' not in text:
+        problems.append(f'{UPDATE_CHANNEL}: 秘密鍵（PIGMENTRA_UPDATE_PRIVATE_KEY）を使っていません')
     return problems
 
 
@@ -120,10 +127,9 @@ def check_dist_build(build, targets):
 
 
 def check_experimental_flow(documents, targets):
-    """試作の対象（experimental）が落ちても配布が止まらない形（release.yml の find・metadata と main-tested.yml）が崩れていないこと。"""
+    """試作の対象（experimental）が落ちても配布が止まらない形（release.yml の find・metadata と main-tested.yml）が崩れていないこと。
+    いまの一覧に試作の対象が無くても、試作を足したときに壊れないよう、この形は常に確かめる。"""
     problems = []
-    if not any(t.get('experimental') for t in targets):
-        return problems
     release = documents.get('release.yml')
     if release is not None:
         jobs = release.get('jobs') or {}
@@ -218,15 +224,15 @@ def check(root):
         if name in documents and DIST_BUILD not in list(uses_of(documents[name])):
             problems.append(f'{name}: 配る物のビルド（{DIST_BUILD}）を呼んでいません')
 
-    # 試験版の更新情報の置き場（公開した試験版の署名を確かめ直して、固定のタグの Release へ置く）。
-    beta = documents.get(BETA_CHANNEL)
-    if beta is None:
-        problems.append(f'{BETA_CHANNEL} がありません')
+    # 更新情報の置き場（公開した正式版・試験版の署名を確かめ直して、固定のタグの Release へ置く）。
+    channel = documents.get(UPDATE_CHANNEL)
+    if channel is None:
+        problems.append(f'{UPDATE_CHANNEL} がありません')
     else:
-        problems.extend(check_beta_channel(root, beta))
+        problems.extend(check_update_channel(root, channel))
 
     # 配る物を作る手順はキャッシュを使わない（汚染されたキャッシュが配る物に入る道を作らない）。
-    for name in ('release.yml', 'dist-build.yml', BETA_CHANNEL):
+    for name in ('release.yml', 'dist-build.yml', UPDATE_CHANNEL):
         document = documents.get(name)
         if document is None:
             continue

@@ -142,19 +142,22 @@ class Targets(unittest.TestCase):
     def names(config, enabled):
         return [t['target'] for t in dist.select_targets(config, enabled)]
 
-    def test_windows_always_and_the_others_by_their_inputs(self):
+    def test_windows_is_the_only_target_in_the_repository_list(self):
         config = dist.load_targets()
+        self.assertEqual([t['target'] for t in config['targets']], [WINDOWS])
+        self.assertEqual(dist.default_inputs(config), set())
         self.assertEqual(self.names(config, set()), [WINDOWS])
-        self.assertEqual(self.names(config, {'linux'}), [WINDOWS, LINUX])
-        self.assertEqual(self.names(config, {'linux_arm'}), [WINDOWS, LINUX_ARM])
-        self.assertEqual(self.names(config, {'linux', 'linux_arm'}), [WINDOWS, LINUX, LINUX_ARM])
+        self.assertEqual(self.names(config, dist.resolve_inputs(config, [])), [WINDOWS])
 
-    def test_linux_and_linux_arm_are_on_unless_the_release_turns_them_off(self):
-        config = dist.load_targets()
-        # 入力が無いとき（PR の CI）は、入力の既定が入の対象（Linux・Linux の ARM）までビルドする
+    def test_default_on_inputs_are_on_in_ci_and_can_be_turned_off_for_a_release(self):
+        # default の扱い（PR の CI ではビルドし、配布の入力で外せる）は合成した一覧で確かめる
+        config = {'targets': [
+            {'target': WINDOWS, 'os': 'windows-latest', 'installer': True, 'input': None},
+            {'target': LINUX, 'os': 'ubuntu-22.04', 'installer': False, 'input': 'linux', 'default': True},
+            {'target': LINUX_ARM, 'os': 'ubuntu-22.04-arm', 'installer': False, 'input': 'linux_arm', 'default': True},
+        ]}
         self.assertEqual(dist.default_inputs(config), {'linux', 'linux_arm'})
         self.assertEqual(self.names(config, dist.resolve_inputs(config, [])), [WINDOWS, LINUX, LINUX_ARM])
-        # 配布の入力: false で外す。言わなかった入力は既定（入）のまま。Linux の x86_64 と ARM は別々に切れる
         self.assertEqual(self.names(config, dist.resolve_inputs(config, ['linux=false'])), [WINDOWS, LINUX_ARM])
         self.assertEqual(self.names(config, dist.resolve_inputs(config, ['linux_arm=false'])), [WINDOWS, LINUX])
         self.assertEqual(self.names(config, dist.resolve_inputs(config, ['linux=false', 'linux_arm=false'])), [WINDOWS])
@@ -175,12 +178,7 @@ class Targets(unittest.TestCase):
         matrix = dist.plan(config, dist.resolve_inputs(config, []))
         self.assertEqual(matrix, {'include': [
             {'os': 'windows-latest', 'target': WINDOWS, 'installer': True},
-            {'os': 'ubuntu-22.04', 'target': LINUX, 'installer': False},
-            {'os': 'ubuntu-22.04-arm', 'target': LINUX_ARM, 'installer': False, 'experimental': True},
         ]})
-        # 試作と Linux を外した配布の matrix は Windows だけ
-        self.assertEqual(dist.plan(config, dist.resolve_inputs(config, ['linux=false', 'linux_arm=false'])),
-                         {'include': [{'os': 'windows-latest', 'target': WINDOWS, 'installer': True}]})
         # rust_targets / timeout_minutes の受け渡しは合成した一覧で確かめる
         synthetic = {'targets': [
             {'target': WINDOWS, 'os': 'windows-latest', 'installer': True, 'input': None},
@@ -193,19 +191,25 @@ class Targets(unittest.TestCase):
              'rust_targets': 'aarch64-apple-darwin x86_64-apple-darwin', 'experimental': True, 'timeout': 90},
         ]})
 
-    def test_only_the_arm_linux_is_experimental(self):
+    def test_no_target_in_the_repository_list_is_experimental(self):
         config = dist.load_targets()
-        self.assertEqual(dist.experimental_targets(config), {LINUX_ARM})
-        self.assertEqual(dist.experimental_targets(config, [WINDOWS, LINUX]), set())
-        self.assertEqual(dist.experimental_targets(config, [WINDOWS, LINUX, LINUX_ARM]), {LINUX_ARM})
+        self.assertEqual(dist.experimental_targets(config), set())
         matrix = dist.plan(config, dist.resolve_inputs(config, []))
         by_target = {item['target']: item for item in matrix['include']}
-        # Windows・Linux（x86_64）は試作でも時間の指定もなく（今までどおり）、Linux の ARM は試作（時間は既定）
-        for target in (WINDOWS, LINUX):
-            self.assertNotIn('experimental', by_target[target])
-            self.assertNotIn('timeout', by_target[target])
-        self.assertEqual(by_target[LINUX_ARM]['experimental'], True)
-        self.assertNotIn('timeout', by_target[LINUX_ARM])
+        self.assertEqual(set(by_target), {WINDOWS})
+        self.assertNotIn('experimental', by_target[WINDOWS])
+        self.assertNotIn('timeout', by_target[WINDOWS])
+        # experimental / timeout_minutes の受け渡しは合成した一覧で確かめる
+        synthetic = {'targets': [
+            {'target': WINDOWS, 'os': 'windows-latest', 'installer': True, 'input': None},
+            {'target': LINUX_ARM, 'os': 'ubuntu-22.04-arm', 'installer': False, 'input': None,
+             'experimental': True, 'timeout_minutes': 90},
+        ]}
+        self.assertEqual(dist.experimental_targets(synthetic), {LINUX_ARM})
+        self.assertEqual(dist.plan(synthetic, set()), {'include': [
+            {'os': 'windows-latest', 'target': WINDOWS, 'installer': True},
+            {'os': 'ubuntu-22.04-arm', 'target': LINUX_ARM, 'installer': False, 'experimental': True, 'timeout': 90},
+        ]})
 
     def test_the_artifact_pattern_keeps_only_the_planned_targets(self):
         self.assertEqual(dist.artifact_pattern(TREE, [WINDOWS]), f'dist-{TREE}-{WINDOWS}')
@@ -225,19 +229,17 @@ class Targets(unittest.TestCase):
     def test_plan_command_writes_the_matrix_the_targets_and_the_tree(self):
         with tempfile.TemporaryDirectory() as d:
             output = Path(d) / 'out'
-            for items, expected in (([], f'{WINDOWS},{LINUX},{LINUX_ARM}'),
-                                    (['linux=false', 'linux_arm=false'], WINDOWS),
-                                    (['linux=false'], f'{WINDOWS},{LINUX_ARM}'),
-                                    (['linux_arm=false'], f'{WINDOWS},{LINUX}')):
-                output.write_text('')
-                with unittest.mock.patch.dict(os.environ, {'GITHUB_OUTPUT': str(output)}):
-                    dist.cmd_plan(type('A', (), {'input': items})())
-                lines = dict(line.split('=', 1) for line in output.read_text().splitlines())
-                self.assertEqual(lines['targets'], expected)
-                self.assertEqual(lines['experimental'], ','.join(t for t in expected.split(',') if t == LINUX_ARM))
-                self.assertEqual(lines['pattern'], dist.artifact_pattern(lines['tree'], expected.split(',')))
-                self.assertEqual(json.loads(lines['matrix'])['include'][-1]['target'], expected.split(',')[-1])
-                self.assertEqual(len(lines['tree']), 40)
+            output.write_text('')
+            with unittest.mock.patch.dict(os.environ, {'GITHUB_OUTPUT': str(output)}):
+                dist.cmd_plan(type('A', (), {'input': []})())
+            lines = dict(line.split('=', 1) for line in output.read_text().splitlines())
+            self.assertEqual(lines['targets'], WINDOWS)
+            self.assertEqual(lines['experimental'], '')
+            self.assertEqual(lines['pattern'], dist.artifact_pattern(lines['tree'], [WINDOWS]))
+            self.assertEqual(json.loads(lines['matrix']), {'include': [
+                {'os': 'windows-latest', 'target': WINDOWS, 'installer': True},
+            ]})
+            self.assertEqual(len(lines['tree']), 40)
 
     def test_duplicate_or_incomplete_lists_are_refused(self):
         with tempfile.TemporaryDirectory() as d:
@@ -756,13 +758,20 @@ class CiOk(Scratch):
 
     def run_command(self, gh, head='a' * 40):
         original = dist.Gh
+        original_targets = dist.load_targets
         dist.Gh = lambda: gh
+        # いまの一覧に試作の対象は無いので、試作の扱いは合成した一覧で確かめる
+        dist.load_targets = lambda: {'schema': 1, 'targets': [
+            {'target': WINDOWS, 'os': 'windows-latest', 'installer': True, 'input': None},
+            {'target': LINUX_ARM, 'os': 'ubuntu-22.04-arm', 'installer': False, 'input': None, 'experimental': True},
+        ]}
         errors = io.StringIO()
         try:
             with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(errors):
                 code = dist.main(['ci-ok', '--repo', REPO, '--head', head])
         finally:
             dist.Gh = original
+            dist.load_targets = original_targets
         return code, out.getvalue(), errors.getvalue()
 
     class Listing(FakeGh):
@@ -844,7 +853,7 @@ class Workflows(unittest.TestCase):
         documents, problems = check_workflows.check(ROOT)
         self.assertEqual(problems, [])
         # 別のワークフロー（コード解析など）を足しても落ちない。決まりの対象の 4 本があることだけ確かめる。
-        self.assertLessEqual({'ci.yml', 'release.yml', 'dist-build.yml', 'beta-channel.yml'}, set(documents))
+        self.assertLessEqual({'ci.yml', 'release.yml', 'dist-build.yml', 'update-channel.yml'}, set(documents))
 
     @unittest.skipIf(check_workflows.yaml is None, 'PyYAML が無い')
     def test_each_rule_fails_on_a_broken_copy(self):
@@ -864,18 +873,6 @@ class Workflows(unittest.TestCase):
         def stale_input(document):
             on = document['on'] if 'on' in document else document[True]
             on['workflow_dispatch']['inputs']['windows'] = {'description': 'x', 'required': True, 'type': 'boolean', 'default': False}
-
-        def input_off(name):
-            def edit(document):
-                on = document['on'] if 'on' in document else document[True]
-                on['workflow_dispatch']['inputs'][name]['default'] = False
-            return edit
-
-        def plan_forgets(name):
-            def edit(document):
-                step = document['jobs']['plan']['steps'][-1]
-                step['run'] = step['run'].replace(f' --input {name}=${{{{ inputs.{name} }}}}', '')
-            return edit
 
         def build_job(document):
             return document['jobs']['build']
@@ -939,46 +936,52 @@ class Workflows(unittest.TestCase):
         def on_of(document):
             return document['on'] if 'on' in document else document[True]
 
-        def beta_dispatch(document):
+        def update_dispatch(document):
             on_of(document)['workflow_dispatch'] = {}
 
-        def beta_prereleased(document):
+        def update_prereleased(document):
             on_of(document)['release']['types'] = ['prereleased', 'published']
 
-        def beta_write_everywhere(document):
+        def update_write_everywhere(document):
             document['permissions'] = {'contents': 'write'}
 
-        def beta_no_prefix(document):
+        def update_no_beta_guard(document):
             for job in document['jobs'].values():
-                job['if'] = str(job['if']).replace(" && github.event.release.tag_name != 'updater-beta'", '')
+                job['if'] = str(job['if']).replace("github.event.release.tag_name != 'updater-beta' && ", '')
 
-        def beta_stable_too(document):
+        def update_no_stable_guard(document):
             for job in document['jobs'].values():
-                job['if'] = str(job['if']).replace('github.event.release.prerelease', 'true')
+                job['if'] = str(job['if']).replace(" && github.event.release.tag_name != 'updater-stable'", '')
 
-        def beta_other_tag(document):
-            document['env']['CHANNEL_TAG'] = 'updater-beta-2'
+        def update_beta_tag_drift(document):
+            document['env']['BETA_CHANNEL_TAG'] = 'updater-beta-2'
 
-        def beta_cache(document):
+        def update_stable_tag_drift(document):
+            document['env']['STABLE_CHANNEL_TAG'] = 'updater-stable-2'
+
+        def update_no_sign(document):
+            for step in all_steps(document):
+                if '--sign' in str(step.get('run', '')):
+                    step['run'] = str(step['run']).replace(' --sign', '')
+
+        def update_cache(document):
             first_step_using(document, 'actions/checkout').setdefault('with', {})['cache'] = 'x'
 
         cases = {
-            'beta channel: also on dispatch': ('beta-channel.yml', yaml_edit(beta_dispatch), 'published だけ'),
-            'beta channel: prereleased': ('beta-channel.yml', yaml_edit(beta_prereleased), 'published だけ'),
-            'beta channel: write everywhere': ('beta-channel.yml', yaml_edit(beta_write_everywhere), 'contents: read だけ'),
-            'beta channel: runs on its own release': ('beta-channel.yml', yaml_edit(beta_no_prefix), "github.event.release.tag_name != 'updater-beta'"),
-            'beta channel: runs for stable': ('beta-channel.yml', yaml_edit(beta_stable_too), 'github.event.release.prerelease'),
-            'beta channel: tag drift': ('beta-channel.yml', yaml_edit(beta_other_tag), 'BETA_CHANNEL_TAG'),
-            'beta channel: schema drift': ('beta-channel.yml', lambda t: t.replace('updater-v1.json', 'updater-v2.json'), 'UPDATER_FILE'),
-            'beta channel: cache': ('beta-channel.yml', yaml_edit(beta_cache), 'キャッシュ'),
+            'update channel: also on dispatch': ('update-channel.yml', yaml_edit(update_dispatch), 'published だけ'),
+            'update channel: prereleased': ('update-channel.yml', yaml_edit(update_prereleased), 'published だけ'),
+            'update channel: write everywhere': ('update-channel.yml', yaml_edit(update_write_everywhere), 'contents: read だけ'),
+            'update channel: runs on the beta channel release': ('update-channel.yml', yaml_edit(update_no_beta_guard), "github.event.release.tag_name != 'updater-beta'"),
+            'update channel: runs on the stable channel release': ('update-channel.yml', yaml_edit(update_no_stable_guard), "github.event.release.tag_name != 'updater-stable'"),
+            'update channel: beta tag drift': ('update-channel.yml', yaml_edit(update_beta_tag_drift), 'BETA_CHANNEL_TAG'),
+            'update channel: stable tag drift': ('update-channel.yml', yaml_edit(update_stable_tag_drift), 'STABLE_CHANNEL_TAG'),
+            'update channel: schema drift': ('update-channel.yml', lambda t: t.replace('updater-v1.json', 'updater-v2.json'), 'UPDATER_FILE'),
+            'update channel: unsigned': ('update-channel.yml', yaml_edit(update_no_sign), '--sign'),
+            'update channel: cache': ('update-channel.yml', yaml_edit(update_cache), 'キャッシュ'),
             'push trigger': ('ci.yml', yaml_edit(add_push), 'push で動かさない'),
             'unpinned action': ('ci.yml', yaml_edit(unpin), '固定されていません'),
             'cache in dist': ('dist-build.yml', yaml_edit(add_cache), 'キャッシュ'),
             'stale input': ('release.yml', yaml_edit(stale_input), '使う対象が'),
-            'linux default off': ('release.yml', yaml_edit(input_off('linux')), '入力 linux は既定が入'),
-            'linux_arm default off': ('release.yml', yaml_edit(input_off('linux_arm')), '入力 linux_arm は既定が入'),
-            'plan forgets linux_arm': ('release.yml', yaml_edit(plan_forgets('linux_arm')), 'plan が入力 linux_arm を渡していません'),
-            'experimental build is required': ('dist-build.yml', yaml_edit(no_continue_on_error), 'continue-on-error'),
             'metadata waits for build': ('release.yml', yaml_edit(metadata_waits_for_build), 'build の結果を見ています'),
             'find forgets optional': ('release.yml', yaml_edit(find_forgets_optional), 'find が'),
             'install forgets optional': ('release.yml', yaml_edit(install_forgets_optional), 'metadata が'),
@@ -1020,6 +1023,7 @@ class Workflows(unittest.TestCase):
              'experimental': True, 'timeout_minutes': 90, 'rust_targets': 'aarch64-apple-darwin x86_64-apple-darwin'},
         ]
         for name, mutate, text in (
+            ('experimental build must keep going', no_continue_on_error, 'continue-on-error'),
             ('fixed time limit', fixed_timeout, 'timeout-minutes'),
             ('no multi-target rust step', single_rust_step_only, 'rustup target add'),
             ('rust targets not added', rust_targets_not_added, 'rustup target add'),
@@ -1033,11 +1037,11 @@ class Workflows(unittest.TestCase):
                 self.assertTrue(any(text in p for p in problems), (name, problems))
 
     @unittest.skipIf(check_workflows.yaml is None, 'PyYAML が無い')
-    def test_the_beta_channel_workflow_and_the_library_constants_are_required(self):
+    def test_the_update_channel_workflow_and_the_library_constants_are_required(self):
         import shutil
         for name, remove, text in [
-            ('no workflow', '.github/workflows/beta-channel.yml', 'beta-channel.yml がありません'),
-            ('no library', 'crates/pigmentra-update/src/lib.rs', 'BETA_CHANNEL_TAG・UPDATER_FILE が読めません'),
+            ('no workflow', '.github/workflows/update-channel.yml', 'update-channel.yml がありません'),
+            ('no library', 'crates/pigmentra-update/src/lib.rs', 'STABLE_CHANNEL_TAG・BETA_CHANNEL_TAG・UPDATER_FILE が読めません'),
         ]:
             with self.subTest(name), tempfile.TemporaryDirectory() as d:
                 root = Path(d)
@@ -1059,7 +1063,7 @@ class Workflows(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             (Path(d) / 'tools').mkdir()
             (Path(d) / '.github/workflows').mkdir(parents=True)
-            (Path(d) / 'tools/dist-targets.json').write_text((ROOT / 'tools/dist-targets.json').read_text())
+            (Path(d) / 'tools/dist-targets.json').write_text((ROOT / 'tools/dist-targets.json').read_text(encoding='utf-8'), encoding='utf-8')
             self.assertEqual(run('--root', d).returncode, 1)
 
 
