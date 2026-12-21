@@ -9,32 +9,10 @@ Pigmentra is a texture painting app for 2D canvases and 3D models, with a Live L
 
 > A fork of [YozoraKurage/YoluPainter](https://github.com/YozoraKurage/YoluPainter) (by Yozolab), maintained by [Puetsua](https://github.com/puetsua).
 
-## Features
-
-- 2D and 3D painting with pressure and tilt, symmetry, rulers, and stencils
-- Layers, masks, clipping, 26 blend modes, adjustment and text layers
-- Color, Roughness, Metallic, Height, Normal, Emission, and user channels in one stroke
-- Filters, generators from baked mesh maps, noise and grunge, and smart materials
-- Live Link with Unity, and the lilToon look in the 3D view
-- PSD in and out; import of YoluPainter (`.ylp`) projects and ABR / CLIP STUDIO brushes
-- Control from the command line (`pigmentra-cli`) and from AI assistants over MCP
-
 ## Download
 
 Get the Windows installer or zip from [Releases](https://github.com/puetsua/Pigmentra/releases).
-Linux builds are experimental; see [docs/en/INSTALL.md](docs/en/INSTALL.md). macOS is not supported.
-
-## Building from source
-
-```sh
-cargo build --release -p pigmentra-app --locked
-```
-
-Needs stable Rust and a C/C++ toolchain. See [docs/en/BUILDING.md](docs/en/BUILDING.md).
-
-## Documentation
-
-[User Guide](docs/en/GUIDE.md) · [Unity](docs/en/UNITY.md) · [CLI](docs/en/CLI.md) · [MCP](docs/en/MCP.md) · [Changelog](https://github.com/puetsua/Pigmentra/blob/main/CHANGELOG.md) · [Issues](https://github.com/puetsua/Pigmentra/issues)
+Linux and macOS are not supported.
 
 ## Privacy
 
