@@ -16,7 +16,7 @@ GPU・画面のテストには動作する描画バックエンドが必要で�
 
 ### aarch64（NEON）のテストを x86_64 の Linux で回す
 
-aarch64 の道（NEON）は、Mac の CI のほかに、x86_64 の Linux でも QEMU のユーザーモードでテストできます。Debian・Ubuntu では `qemu-user-static`・`gcc-aarch64-linux-gnu`・`libc6-dev-arm64-cross` を入れ、Rust のターゲット `aarch64-unknown-linux-gnu` を追加します（`rustup target add aarch64-unknown-linux-gnu`）。target は普段の物と分けて回します。
+aarch64 の道（NEON）は、x86_64 の Linux 上でも QEMU のユーザーモードでテストできます（macOS には対応していません）。Debian・Ubuntu では `qemu-user-static`・`gcc-aarch64-linux-gnu`・`libc6-dev-arm64-cross` を入れ、Rust のターゲット `aarch64-unknown-linux-gnu` を追加します（`rustup target add aarch64-unknown-linux-gnu`）。target は普段の物と分けて回します。
 
 ```sh
 CARGO_TARGET_DIR=target-arm CARGO_INCREMENTAL=0 \
@@ -26,7 +26,7 @@ CC_aarch64_unknown_linux_gnu=aarch64-linux-gnu-gcc \
 cargo test -p pigmentra-core --test reference --target aarch64-unknown-linux-gnu --locked
 ```
 
-QEMU は浮動小数点の演算を IEEE どおりに再現するので、NEON の結果のバイトがスカラーと一致するかを確かめられます（`PIGMENTRA_SIMD=scalar`・`PIGMENTRA_SIMD=neon` を付けて道を固定しても回せます）。速さは QEMU では測れないので、Mac の実機で測ります（下の「画素の計算の SIMD」）。型だけを見るなら、`cargo clippy -p pigmentra-core --all-targets --target aarch64-unknown-linux-gnu -- -D warnings` が QEMU なしで通ります。
+QEMU は浮動小数点の演算を IEEE どおりに再現するので、NEON の結果のバイトがスカラーと一致するかを確かめられます（`PIGMENTRA_SIMD=scalar`・`PIGMENTRA_SIMD=neon` を付けて道を固定しても回せます）。速さは QEMU では測れないので、aarch64 の実機で測ります（下の「画素の計算の SIMD」）。型だけを見るなら、`cargo clippy -p pigmentra-core --all-targets --target aarch64-unknown-linux-gnu -- -D warnings` が QEMU なしで通ります。
 
 ### テストの置き方
 
@@ -178,12 +178,12 @@ python3 tools/third-party.py --bundle --offline
 
 初回など依存や原文が取得済みでない場合は `--offline` を外して実行します。照合に成功すると `target/third-party/<クレート>/THIRD_PARTY_LICENSES.txt` ができるので、該当する配布物に同梱します。追加の Python パッケージは不要です。
 
-`--target x86_64-pc-windows-msvc`・`--target x86_64-unknown-linux-gnu`・`--target aarch64-unknown-linux-gnu`（Linux の ARM。試作）・`--target universal-apple-darwin`（macOS の配布物。`aarch64-apple-darwin` と `x86_64-apple-darwin` の依存の和。この 2 つ単独も指せます）のどれかを指定すると、対象別に照合して `target/third-party/<target>/<クレート>/` へ出力します。省略時は従来の Windows GNU が対象です。`--package pigmentra-update` で更新クレートも確認できます。配布の詳細は [RELEASING](RELEASING.md) を参照してください。`tools/licenses-reviewed.json` に原文と SHA-256 を記録し、原文の欠落・変更や未確認のバージョン・許諾では生成を失敗させます。製品ごとの範囲とクレート以外の表記は [THIRD_PARTY.md](../THIRD_PARTY.md) にあります。
+`--target x86_64-pc-windows-msvc`・`--target x86_64-unknown-linux-gnu`・`--target aarch64-unknown-linux-gnu`（Linux の ARM。試作）のどれかを指定すると、対象別に照合して `target/third-party/<target>/<クレート>/` へ出力します。省略時は従来の Windows GNU が対象です。`--package pigmentra-update` で更新クレートも確認できます。配布の詳細は [RELEASING](RELEASING.md) を参照してください。`tools/licenses-reviewed.json` に原文と SHA-256 を記録し、原文の欠落・変更や未確認のバージョン・許諾では生成を失敗させます。製品ごとの範囲とクレート以外の表記は [THIRD_PARTY.md](../THIRD_PARTY.md) にあります。
 
 ## 画素の計算の SIMD
 
 x86_64 では、合成（Normal チャンネルを含む）・調整レイヤー・フィルターの画素の計算に AVX2（と FMA）・SSE4.1 を使い、実行時に CPU が持つ一番広い道を選ぶ
-（Windows の配布物も同じ）。aarch64（Apple Silicon の Mac など）では NEON（f64 が 2 本・f32 が 4 本）を使う。NEON は aarch64 のどの CPU にもあるので、実行時の判定はしない。
+（Windows の配布物も同じ）。aarch64（Linux の ARM など）では NEON（f64 が 2 本・f32 が 4 本）を使う。NEON は aarch64 のどの CPU にもあるので、実行時の判定はしない。
 それ以外の CPU は、今までの画素ごとの計算を使う。結果のバイトはどの道でも同じで、テストが道ごとに画素ごとの式と比べる。
 環境変数 `PIGMENTRA_SIMD`（x86_64 は `scalar`・`sse41`・`avx2`、aarch64 は `scalar`・`neon`）で狭い道へ下げられる（CPU が持たない広い道には上げない。別の CPU の道の名前は知らない値として無視する）。
 2D の合成（矩形・タイルの束・歩幅つきの粗い合成・グループの出力）はこの行の核で重ねる。参照の `composite_pixel`（画素ごとの式）とバイトが同じで、テストが全モード・マスク・クリッピング・グループ・調整レイヤー・Normal チャンネルを道ごとに比べる。

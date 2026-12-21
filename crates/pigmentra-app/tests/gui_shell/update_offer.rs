@@ -1,5 +1,5 @@
 //! 手で更新を確かめて新しい版が見つかると、今の版と並べたウィンドウが開き、更新（リリースのページを開く）か「あとで」を選べる。
-//! 「Pigmentra について」で今の版を見たときも、見つけていた版のウィンドウがまた開く。起動時の確かめでは開かない。
+//! 「ピグメントラについて」で今の版を見たときも、見つけていた版のウィンドウがまた開く。起動時の確かめでは開かない。
 //! 通信は、使い捨ての鍵で署名した更新情報を返す偽の口（本物の鍵・GitHub には触らない）。
 
 use crate::common;
@@ -107,7 +107,7 @@ fn a_manual_check_that_finds_a_new_version_asks_whether_to_update() {
     assert!(!h.state().state.services.update.is_offer_open());
     assert!(h.state().state.services.update.offer().is_some());
 
-    // 「Pigmentra について」で今の版を見ると、また開く。更新を押すと、その版のリリースのページを開いて閉じる。
+    // 「ピグメントラについて」で今の版を見ると、また開く。更新を押すと、その版のリリースのページを開いて閉じる。
     h.state_mut().state.apply(Action::About);
     h.run();
     assert!(h.state().state.services.update.is_offer_open());
@@ -130,7 +130,7 @@ impl Transport for Offline {
 }
 
 /// ヘルプのメニューの項目は、どれも結果をウィンドウで答える: 手で確かめると、最新でも失敗でもウィンドウが開き、
-/// 「Pigmentra について」は（新しい版を見つけていなければ）今の版のウィンドウを開く。
+/// 「ピグメントラについて」は（新しい版を見つけていなければ）今の版のウィンドウを開く。
 #[test]
 fn a_manual_check_and_about_always_answer_in_a_window() {
     let mut h = common::app(1280.0, 800.0, 256);
@@ -245,7 +245,28 @@ fn a_manual_check_and_about_always_answer_in_a_window() {
             pigmentra_app::usage::about_text(lang, "1.2.3"),
             expected_brand
         );
+        assert!(
+            pigmentra_app::usage::about_text(lang, "1.2.3-rc.1")
+                .starts_with(expected_brand.trim_end_matches("1.2.3")),
+            "{lang:?}"
+        );
     }
+    // 更新無効ビルドのヘルプのメニューも「ログのフォルダを開く」を含まない。
+    h.state_mut().state.services.update.configure_for_test(
+        None,
+        "0.2.0",
+        Some(WINDOWS_ARCHIVE),
+        Mode::Page,
+    );
+    let disabled_actions: Vec<Action> =
+        pigmentra_app::shell::menu_entries(&h.state().state, pigmentra_app::shell::HELP_MENU)
+            .into_iter()
+            .filter_map(|e| match e {
+                pigmentra_app::ui::menu::Entry::Item { action, .. } => Some(action),
+                _ => None,
+            })
+            .collect();
+    assert_eq!(disabled_actions, vec![Action::About]);
     h.state_mut().state.lang = prev_lang;
 
     // 確かめている間に閉じた: 新しい版が見つかっても、後から新しい版のウィンドウで前を塞がない（ヘルプのメニューの印だけ）。

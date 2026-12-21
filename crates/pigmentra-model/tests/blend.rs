@@ -414,6 +414,12 @@ fn parse_steam_library_paths_extracts_and_unescapes_paths() {
 		"other"		"path"
 		"PATH"		"c:\\steamlibrary"
 		"path"		""
+		"path"		"   "
+		"path"		"F:\\ゲーム\\SteamLibrary"
+		"path"		"G:\\Quotes\\\"Lib"
+		"path"		"H:\SingleBackslash"
+		"path"		"I:\\Unterminated
+		"path"		"J:\\Trailing\\
 	}
 }
 "#;
@@ -422,6 +428,9 @@ fn parse_steam_library_paths_extracts_and_unescapes_paths() {
         vec![
             PathBuf::from(r"D:\Program Files (x86)\Steam"),
             PathBuf::from(r"C:\SteamLibrary"),
+            PathBuf::from(r"F:\ゲーム\SteamLibrary"),
+            PathBuf::from(r#"G:\Quotes\"Lib"#),
+            PathBuf::from(r"H:\SingleBackslash"),
         ]
     );
 }
