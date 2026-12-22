@@ -17,7 +17,7 @@ use crate::engine::{Channel, Document, LayerId, LayerKind};
 use crate::layerops::lock_names;
 use crate::m2::{self, AdjustmentKind, DropTarget, Edit, LayerDrag, MaskDrag, Row, UiOp};
 use crate::m2_menu::Popup;
-use crate::panels::effect_rows;
+use crate::panels::{effect_rows, eye_paint};
 use crate::state::{Action, AppState, OpenPopup, PopupKind};
 use crate::ui::menu::{context_anchor, PopupState};
 use crate::ui::scroll::Scroll;
@@ -460,6 +460,7 @@ pub fn show(ui: &mut Ui, app: &mut AppState, thumbs: &mut Thumbnails) {
         }
     }
     ui.set_clip_rect(outer_clip);
+    follow_eye_paint(ui, app, list, &rows, &layout);
     follow_drag(ui, app, list, &rows, &layout);
     follow_mask_drag(ui, app, list, &rows, &layout);
     crate::rulers::layer_icon::follow(ui, app, list, &rows, &layout, app.ui.layer_scroll);
@@ -747,6 +748,48 @@ fn kind_thumb(
                 15.0,
             );
         }
+    }
+}
+
+/// 目のアイコンを押したままなぞった行へ、最初に押した行と同じ表示（切り替えたあとの表示）を当てる。
+/// 既にその表示の行は何もしない（隠すドラッグで隠れた行を開けたりしない）。
+fn follow_eye_paint(
+    ui: &Ui,
+    app: &mut AppState,
+    list: Rect,
+    rows: &[Row],
+    layout: &effect_rows::Layout,
+) {
+    let Some(mut paint) = app.ui.layer_eye_paint else {
+        return;
+    };
+    if !ui.input(|i| i.pointer.primary_down()) {
+        app.ui.layer_eye_paint = None;
+        return;
+    }
+    let pointer = ui.input(|i| i.pointer.latest_pos());
+    let Some((from, to)) = eye_paint::advance(&mut paint, list, pointer) else {
+        app.ui.layer_eye_paint = Some(paint);
+        return;
+    };
+    app.ui.layer_eye_paint = Some(paint);
+    let mut ids = Vec::new();
+    for (i, row) in rows.iter().enumerate() {
+        let top = list.top() + layout.layer_y(i) - app.ui.layer_scroll;
+        let bottom = top + ROW_HEIGHT;
+        if bottom > from && top <= to {
+            if app
+                .session
+                .doc
+                .layer(row.id)
+                .is_some_and(|l| l.visible() != paint.visible)
+            {
+                ids.push(row.id);
+            }
+        }
+    }
+    for id in ids {
+        app.apply(Action::ToggleVisible(id));
     }
 }
 
@@ -1320,8 +1363,8 @@ fn layer_row(
         drop_drag(app, rows);
     }
 
-    // 目
-    if w::icon_button(
+    // 目（押すと切り替え。押したままなぞると、通った行へ同じ表示を当てる）
+    let eye_response = w::icon_button_drag(
         ui,
         eye,
         ("layer.eye", id.0),
@@ -1338,10 +1381,27 @@ fn layer_row(
         false,
         enabled,
         16.0,
-    )
-    .clicked()
-    {
+    );
+    if eye_response.clicked() {
         app.apply(Action::ToggleVisible(id));
+    }
+    if eye_response.drag_started_by(egui::PointerButton::Primary) {
+        let origin = ui
+            .input(|i| i.pointer.press_origin())
+            .unwrap_or(eye.center());
+        let target = !visible;
+        app.ui.layer_eye_paint = Some(eye_paint::EyePaint {
+            visible: target,
+            last: origin,
+        });
+        if app
+            .session
+            .doc
+            .layer(id)
+            .is_some_and(|l| l.visible() != target)
+        {
+            app.apply(Action::ToggleVisible(id));
+        }
     }
     // グループの開閉
     let collapsed = app.m2.collapsed.contains(&id);

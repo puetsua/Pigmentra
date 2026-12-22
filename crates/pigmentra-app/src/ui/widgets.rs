@@ -380,9 +380,59 @@ pub fn icon_button(
     enabled: bool,
     size: f32,
 ) -> Response {
+    icon_button_sense(
+        ui,
+        r,
+        id_salt,
+        icon_name,
+        tooltip,
+        selected,
+        enabled,
+        size,
+        Sense::click(),
+    )
+}
+
+/// [`icon_button`] の、押したまま動かせる版（目のアイコンをなぞって表示をまとめて切り替える）。
+#[allow(clippy::too_many_arguments)]
+pub fn icon_button_drag(
+    ui: &mut Ui,
+    r: Rect,
+    id_salt: impl egui::AsIdSalt,
+    icon_name: &str,
+    tooltip: &str,
+    selected: bool,
+    enabled: bool,
+    size: f32,
+) -> Response {
+    icon_button_sense(
+        ui,
+        r,
+        id_salt,
+        icon_name,
+        tooltip,
+        selected,
+        enabled,
+        size,
+        Sense::click_and_drag(),
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn icon_button_sense(
+    ui: &mut Ui,
+    r: Rect,
+    id_salt: impl egui::AsIdSalt,
+    icon_name: &str,
+    tooltip: &str,
+    selected: bool,
+    enabled: bool,
+    size: f32,
+    sense: Sense,
+) -> Response {
     let id = ui.make_persistent_id(id_salt);
     let shown = look(ui.ctx(), id, enabled);
-    let response = interact(ui, r, id, enabled, Sense::click());
+    let response = interact(ui, r, id, enabled, sense);
     let hover = shown.live && response.hovered();
     let pressed = shown.live && response.is_pointer_button_down_on();
     let p = ui.painter();

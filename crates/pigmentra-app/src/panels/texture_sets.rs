@@ -13,6 +13,7 @@ use egui::{pos2, vec2, Color32, Rect, Sense, Ui, WidgetInfo, WidgetType};
 
 use crate::engine::LayerSetId;
 use crate::m2::UiOp;
+use crate::panels::eye_paint;
 use crate::state::{Action, AppState, OpenPopup, PopupKind};
 use crate::ui::menu::{context_anchor, PopupState};
 use crate::ui::scroll::Scroll;
@@ -176,6 +177,7 @@ pub fn show(ui: &mut Ui, app: &mut AppState) {
             }
         }
     }
+    follow_eye_paint(ui, app, list, &rows);
     // 並べ替えのドラッグの落とす先（行の上に重ねる線）
     if let Some(y) = ctx.data(|d| d.get_temp::<f32>(drop_line_id())) {
         let painter = ui.painter_at(list);
@@ -283,6 +285,42 @@ fn toolbar_buttons(ui: &mut Ui, app: &mut AppState, bar: Rect) {
     }
     if action_bake {
         app.apply(Action::Bake(crate::bake::BakeAction::OpenWindow));
+    }
+}
+
+/// 目のアイコンを押したままなぞったセットへ、最初に押したセットと同じ表示（切り替えたあとの表示）を当てる。
+/// 既にその表示のセットは何もしない。
+fn follow_eye_paint(ui: &Ui, app: &mut AppState, list: Rect, rows: &[ListRow]) {
+    let Some(mut paint) = app.ui.set_eye_paint else {
+        return;
+    };
+    if !ui.input(|i| i.pointer.primary_down()) {
+        app.ui.set_eye_paint = None;
+        return;
+    }
+    let pointer = ui.input(|i| i.pointer.latest_pos());
+    let Some((from, to)) = eye_paint::advance(&mut paint, list, pointer) else {
+        app.ui.set_eye_paint = Some(paint);
+        return;
+    };
+    app.ui.set_eye_paint = Some(paint);
+    let mut uids = Vec::new();
+    for (k, kind) in rows.iter().enumerate() {
+        let ListRow::Texture(index) = *kind else {
+            continue;
+        };
+        let top = list.top() + k as f32 * ROW_HEIGHT - app.ui.set_scroll;
+        let bottom = top + ROW_HEIGHT;
+        if bottom > from && top <= to {
+            if let Some(set) = app.session.sets.get(index) {
+                if set.visible != paint.visible {
+                    uids.push(set.uid);
+                }
+            }
+        }
+    }
+    for uid in uids {
+        app.apply(Action::ToggleSetVisible(uid));
     }
 }
 
@@ -439,7 +477,7 @@ fn set_row(
         }
     }
 
-    if w::icon_button(
+    let eye_response = w::icon_button_drag(
         ui,
         eye,
         ("set.eye", uid),
@@ -456,10 +494,27 @@ fn set_row(
         false,
         true,
         16.0,
-    )
-    .clicked()
-    {
+    );
+    if eye_response.clicked() {
         app.apply(Action::ToggleSetVisible(uid));
+    }
+    if eye_response.drag_started_by(egui::PointerButton::Primary) {
+        let origin = ui
+            .input(|i| i.pointer.press_origin())
+            .unwrap_or(eye.center());
+        let target = !visible;
+        app.ui.set_eye_paint = Some(eye_paint::EyePaint {
+            visible: target,
+            last: origin,
+        });
+        if app
+            .session
+            .sets
+            .by_uid(uid)
+            .is_some_and(|s| s.visible != target)
+        {
+            app.apply(Action::ToggleSetVisible(uid));
+        }
     }
 
     let painter = ui.painter_at(list);
