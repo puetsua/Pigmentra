@@ -765,6 +765,7 @@ fn follow_eye_paint(
     };
     if !ui.input(|i| i.pointer.primary_down()) {
         app.ui.layer_eye_paint = None;
+        app.session.doc.end_coalescing();
         return;
     }
     let pointer = ui.input(|i| i.pointer.latest_pos());
@@ -789,7 +790,7 @@ fn follow_eye_paint(
         }
     }
     for id in ids {
-        app.apply(Action::ToggleVisible(id));
+        app.apply(Action::SetLayerVisible(id, paint.visible));
     }
 }
 
@@ -1400,7 +1401,7 @@ fn layer_row(
             .layer(id)
             .is_some_and(|l| l.visible() != target)
         {
-            app.apply(Action::ToggleVisible(id));
+            app.apply(Action::SetLayerVisible(id, target));
         }
     }
     // グループの開閉

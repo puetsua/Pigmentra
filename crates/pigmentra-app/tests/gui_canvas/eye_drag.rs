@@ -74,6 +74,28 @@ fn dragging_a_texture_set_eye_applies_the_same_visibility_to_rows_it_passes() {
 }
 
 #[test]
+fn clicking_a_texture_set_eye_toggles_only_that_set() {
+    let mut h = app(1600.0, 1400.0, 128);
+    {
+        let s = h.app_mut();
+        s.apply(Action::Project(NpAction::AddSet));
+        s.apply(Action::Project(NpAction::AddSet));
+    }
+    h.run();
+    let points = set_eyes(&h);
+    assert_eq!(points.len(), 3);
+    click(&mut h, points[0]);
+    h.run();
+    assert!(
+        !h.sets().get(0).unwrap().visible,
+        "押したセットが隠れていない"
+    );
+    for i in 1..3 {
+        assert!(h.sets().get(i).unwrap().visible, "セット {i} まで隠れた");
+    }
+}
+
+#[test]
 fn dragging_a_layer_eye_applies_the_same_visibility_to_rows_it_passes() {
     let mut h = app(1600.0, 1400.0, 128);
     {
@@ -91,6 +113,7 @@ fn dragging_a_layer_eye_applies_the_same_visibility_to_rows_it_passes() {
 
     let points = eyes(&h);
     assert_eq!(points.len(), 4);
+    let undo_before = h.doc().undo_count();
     // 一番上（表示）を押して隠し、そのまま下までなぞる。三番目は元から隠れているので、開かず隠れたまま。
     drag(&mut h, &points);
     assert_eq!(
@@ -101,6 +124,24 @@ fn dragging_a_layer_eye_applies_the_same_visibility_to_rows_it_passes() {
     for layer in h.doc().layers() {
         assert!(!layer.visible(), "{:?} が隠れていない", layer.id());
     }
+    // 1 回のドラッグは 1 回の Undo。取り消すと、なぞる前の表示（三番目だけ隠れている）へ一度に戻る。
+    assert_eq!(
+        h.doc().undo_count(),
+        undo_before + 1,
+        "なぞるドラッグが 1 回の Undo になっていない"
+    );
+    h.act(Action::Undo);
+    h.run();
+    for layer in h.doc().layers() {
+        assert_eq!(
+            layer.visible(),
+            layer.id() != ids[1],
+            "{:?} がなぞる前の表示へ戻っていない",
+            layer.id()
+        );
+    }
+    h.act(Action::Redo);
+    h.run();
 
     // 一番上と三番目は隠れ、二番目と一番下は見えている状態にして、一番上（隠れている）を押して見せ、そのまま下までなぞる。
     // 元から隠れていた行も、押した行の元の表示（隠れている）の反対に揃う。
