@@ -311,12 +311,14 @@ fn follow_eye_paint(ui: &Ui, app: &mut AppState, list: Rect, rows: &[ListRow]) {
         };
         let top = list.top() + k as f32 * ROW_HEIGHT - app.ui.set_scroll;
         let bottom = top + ROW_HEIGHT;
-        if bottom > from && top <= to {
-            if let Some(set) = app.session.sets.get(index) {
-                if set.visible != paint.visible {
-                    uids.push(set.uid);
-                }
-            }
+        if bottom <= from || top > to {
+            continue;
+        }
+        let Some(set) = app.session.sets.get(index) else {
+            continue;
+        };
+        if set.visible != paint.visible {
+            uids.push(set.uid);
         }
     }
     for uid in uids {

@@ -778,15 +778,15 @@ fn follow_eye_paint(
     for (i, row) in rows.iter().enumerate() {
         let top = list.top() + layout.layer_y(i) - app.ui.layer_scroll;
         let bottom = top + ROW_HEIGHT;
-        if bottom > from && top <= to {
-            if app
+        if bottom > from
+            && top <= to
+            && app
                 .session
                 .doc
                 .layer(row.id)
                 .is_some_and(|l| l.visible() != paint.visible)
-            {
-                ids.push(row.id);
-            }
+        {
+            ids.push(row.id);
         }
     }
     for id in ids {
