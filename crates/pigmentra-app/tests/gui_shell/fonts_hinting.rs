@@ -4,6 +4,7 @@ use crate::common;
 use egui::epaint::text::{HintingTarget, SmoothHinting};
 use egui::{vec2, Color32, FontFamily, FontId, Pos2, Rect};
 use pigmentra_app::ui::{fonts, theme};
+use skrifa::{FontRef, MetadataProvider};
 
 const BG: u8 = 0x18;
 const INK_THRESHOLD: u8 = 40;
@@ -97,6 +98,31 @@ fn check_eight_glyph(family: FontFamily, size: f32, label: &str) {
             left_peak >= 85 && right_peak >= 85,
             "{label}: row {y} (x={x_min}..={x_max}, mid={mid}) is missing left or right stroke (left={left_peak}, right={right_peak})"
         );
+    }
+}
+
+#[test]
+fn bundled_tc_fonts_include_bopomofo_and_tone_marks() {
+    // BIZ UDPGothic が持たない注音符号（ㄅ〜ㄩ・拡張）と声調記号を、同梱の補いフォントが持つ。
+    for (name, bytes) in [
+        (
+            "PigmentraUITC-Regular.ttf",
+            &include_bytes!("../../assets/fonts/PigmentraUITC-Regular.ttf")[..],
+        ),
+        (
+            "PigmentraUITC-Bold.ttf",
+            &include_bytes!("../../assets/fonts/PigmentraUITC-Bold.ttf")[..],
+        ),
+    ] {
+        let font = FontRef::new(bytes).expect("bundled TC font readable");
+        let cmap = font.charmap();
+        for cp in (0x3105u32..=0x312F)
+            .chain(0x31A0..=0x31BB)
+            .chain([0x02C9, 0x02CA, 0x02CB, 0x02EA, 0x02EB])
+        {
+            let ch = char::from_u32(cp).expect("valid scalar");
+            assert!(cmap.map(ch).is_some(), "{name}: missing U+{cp:04X} {ch}");
+        }
     }
 }
 

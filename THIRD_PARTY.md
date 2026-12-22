@@ -44,7 +44,7 @@ Choices made where a crate offers several licenses: `self_cell` uses Apache-2.0 
 |---|---|---|
 | BIZ UDPGothic (UI font) | OFL-1.1 | [googlefonts/morisawa-biz-ud-gothic](https://github.com/googlefonts/morisawa-biz-ud-gothic) v1.051, unmodified |
 | Pigmentra UI Lines | OFL-1.1 | 9 line glyphs from BIZ UDPGothic without hinting (`tools/make-ui-font-lines.py`) |
-| Pigmentra UI TC (正體中文 fallback) | OFL-1.1 | Subset of [Noto Sans TC](https://github.com/google/fonts/tree/3be1884c48c3e45b52ecc725676a08f87776373e/ofl/notosanstc) (`tools/make-ui-font-tc.py`) |
+| Pigmentra UI TC (Traditional Chinese and Bopomofo fallback) | OFL-1.1 | Subset of [Noto Sans TC](https://github.com/google/fonts/tree/3be1884c48c3e45b52ecc725676a08f87776373e/ofl/notosanstc) (`tools/make-ui-font-tc.py`) |
 | egui default fonts: Noto Emoji, Ubuntu Light, Hack, emoji-icon-font | OFL-1.1, Ubuntu Font Licence 1.0, MIT + Bitstream Vera, MIT | `epaint_default_fonts` |
 
 The derived fonts are renamed because "BIZ UDPGothic" is a Morisawa trademark and Noto Sans TC reserves the name "Source". Notices: [fonts](https://github.com/puetsua/Pigmentra/blob/main/crates/pigmentra-app/assets/fonts/THIRD-PARTY-NOTICES.md), [Noto Sans TC](https://github.com/puetsua/Pigmentra/blob/main/crates/pigmentra-app/assets/fonts/THIRD-PARTY-NOTICES-NotoSansTC.md).

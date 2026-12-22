@@ -1,7 +1,8 @@
 # Noto Sans TC の第三者表記（繁體中文の補いのフォント）
 
 `PigmentraUITC-Regular.ttf` と `PigmentraUITC-Bold.ttf` は、[google/fonts の Noto Sans TC](https://github.com/google/fonts/tree/3be1884c48c3e45b52ecc725676a08f87776373e/ofl/notosanstc)
-（可変フォント `NotoSansTC[wght].ttf`）から、太さ 400 と 700 の字形にして、BIZ UDPGothic に無い繁體中文の字（Big5 の常用字と画面の文の字）だけを
+（可変フォント `NotoSansTC[wght].ttf`）から、太さ 400 と 700 の字形にして、BIZ UDPGothic に無い繁體中文の字（Big5 の常用字と画面の文の字）と
+注音符号（Bopomofo U+3105〜U+312F・注音符号拡張 U+31A0〜U+31BF・声調記号）だけを
 抜き出し、縦の寸法を画面のフォントにそろえた派生のフォントで（作り方は `tools/make-ui-font-tc.py`）、フォントの名前は `Pigmentra UI TC` に変えてある。
 原本の許諾は「Source」を予約フォント名にしているので、派生の名前に使わない。著作権表記と許諾の文は派生のフォントの name 表にも残し、許諾は同じ SIL Open Font License 1.1。
 著作権表記と許諾の原文は次のとおり（隣の `OFL-NotoSansTC.txt` と同じ内容）。

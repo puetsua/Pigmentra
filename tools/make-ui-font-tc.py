@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""画面のフォントの正體中文の補い（`PigmentraUITC-*.ttf`）を、Noto Sans TC から作り直す。
+"""画面のフォントの正體中文・注音符号の補い（`PigmentraUITC-*.ttf`）を、Noto Sans TC から作り直す。
 
-画面のフォント BIZ UDPGothic（日本語）は、繁體中文の字の一部（「值」「內」「說」「啟」「產」など）を持たない。egui の既定のフォントにも
-漢字は無いので、そのままでは空白になる。そこで、Big5 の常用字（第一字面 A440〜C67E）と `locales/zh-TW/*.ftl` に出てくる字のうち、
-BIZ UDPGothic に無いものだけを Noto Sans TC（SIL Open Font License 1.1）から抜き出し、画面のフォントの後ろに置く
+画面のフォント BIZ UDPGothic（日本語）は、繁體中文の字の一部（「值」「內」「說」「啟」「產」など）と、注音符号（ㄅ〜ㄩ・拡張・声調記号）を
+持たない。egui の既定のフォントにも漢字・注音符号は無いので、そのままでは空白になる。そこで、Big5 の常用字（第一字面 A440〜C67E）と
+`locales/zh-TW/*.ftl` に出てくる字、注音符号（Bopomofo U+3105〜U+312F・拡張 U+31A0〜U+31BF・声調記号）のうち、BIZ UDPGothic に無い
+ものだけを Noto Sans TC（SIL Open Font License 1.1）から抜き出し、画面のフォントの後ろに置く
 （`crates/pigmentra-app/src/ui/fonts.rs`）。BIZ UDPGothic が持つ字は、今までどおり BIZ UDPGothic の字形で出る。
 
 原本は google/fonts の可変フォント `ofl/notosanstc/NotoSansTC[wght].ttf`（コミットと SHA-256 を下に固定）。太さ 400 と 700 の
@@ -76,10 +77,22 @@ def locale_chars() -> set[int]:
     return out
 
 
+def bopomofo_chars() -> set[int]:
+    """注音符号（Bopomofo）と声調記号（Bopomofo は BIZ UDPGothic に無い）。"""
+    out = set(range(0x3105, 0x3130))  # ㄅ〜ㄩ
+    out.update(range(0x31A0, 0x31C0))  # 注音符号拡張
+    out.update([0x02C7, 0x02C9, 0x02CA, 0x02CB, 0x02D9, 0x02EA, 0x02EB])
+    return out
+
+
 def needed(neighbour: Path, available: set[int]) -> list[int]:
     """BIZ UDPGothic に無く、原本にある字。"""
     have = set(TTFont(str(neighbour), lazy=True).getBestCmap())
-    return sorted(c for c in (big5_common() | locale_chars()) if c not in have and c in available)
+    return sorted(
+        c
+        for c in (big5_common() | locale_chars() | bopomofo_chars())
+        if c not in have and c in available
+    )
 
 
 def make(source: bytes, weight: int, neighbour: Path) -> bytes:
@@ -126,7 +139,7 @@ def rename(font: TTFont) -> None:
         (3, f'{ps};derived-from-NotoSansTC-{SOURCE_COMMIT[:7]}'),
         (4, f'{family} {style}'),
         (6, ps),
-        (10, 'Subset of Noto Sans TC: the Traditional Chinese characters that BIZ UDPGothic lacks.'),
+        (10, 'Subset of Noto Sans TC: the Traditional Chinese characters and Bopomofo (including tone marks) that BIZ UDPGothic lacks.'),
     ]:
         name.setName(text, name_id, 3, 1, 0x409)
 
