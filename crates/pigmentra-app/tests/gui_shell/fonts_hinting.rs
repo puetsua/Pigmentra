@@ -4,6 +4,7 @@ use crate::common;
 use egui::epaint::text::{HintingTarget, SmoothHinting};
 use egui::{vec2, Color32, FontFamily, FontId, Pos2, Rect};
 use pigmentra_app::ui::{fonts, theme};
+use skrifa::{FontRef, MetadataProvider};
 
 const BG: u8 = 0x18;
 const INK_THRESHOLD: u8 = 40;
@@ -97,6 +98,38 @@ fn check_eight_glyph(family: FontFamily, size: f32, label: &str) {
             left_peak >= 85 && right_peak >= 85,
             "{label}: row {y} (x={x_min}..={x_max}, mid={mid}) is missing left or right stroke (left={left_peak}, right={right_peak})"
         );
+    }
+}
+
+#[test]
+fn bundled_ui_fonts_cover_bopomofo_and_tone_marks() {
+    // BIZ UDPGothic と同梱の補いフォントの並びで、注音符号（ㄅ〜ㄩ・原本にある拡張 U+31A0〜U+31BB）と声調記号を描ける。
+    // 固定した Noto Sans TC の原本には U+31BC〜U+31BF が無いので、補いの対象は U+31BB まで。
+    for (name, biz_bytes, tc_bytes) in [
+        (
+            "Regular",
+            &include_bytes!("../../assets/fonts/BIZUDPGothic-Regular.ttf")[..],
+            &include_bytes!("../../assets/fonts/PigmentraUITC-Regular.ttf")[..],
+        ),
+        (
+            "Bold",
+            &include_bytes!("../../assets/fonts/BIZUDPGothic-Bold.ttf")[..],
+            &include_bytes!("../../assets/fonts/PigmentraUITC-Bold.ttf")[..],
+        ),
+    ] {
+        let biz = FontRef::new(biz_bytes).expect("bundled BIZ font readable");
+        let tc = FontRef::new(tc_bytes).expect("bundled TC font readable");
+        let (biz_map, tc_map) = (biz.charmap(), tc.charmap());
+        for cp in (0x3105u32..=0x312F)
+            .chain(0x31A0..=0x31BB)
+            .chain([0x02C7, 0x02C9, 0x02CA, 0x02CB, 0x02D9, 0x02EA, 0x02EB])
+        {
+            let ch = char::from_u32(cp).expect("valid scalar");
+            assert!(
+                biz_map.map(ch).is_some() || tc_map.map(ch).is_some(),
+                "{name}: UI font fallback stack is missing U+{cp:04X} {ch}"
+            );
+        }
     }
 }
 

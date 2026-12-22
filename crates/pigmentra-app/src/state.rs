@@ -545,6 +545,8 @@ pub enum Action {
     LayerUp,
     LayerDown,
     ToggleVisible(LayerId),
+    /// レイヤーの表示を指定の値にする（目のアイコンをなぞるドラッグ。続けて当てたレイヤーを 1 回の Undo にまとめる）。
+    SetLayerVisible(LayerId, bool),
     SetBlend(LayerId, BlendMode),
     StartRename(LayerId),
     ZoomIn,
@@ -691,6 +693,7 @@ impl Action {
             Self::LayerUp => "LayerUp",
             Self::LayerDown => "LayerDown",
             Self::ToggleVisible(..) => "ToggleVisible",
+            Self::SetLayerVisible(..) => "SetLayerVisible",
             Self::SetBlend(..) => "SetBlend",
             Self::StartRename(..) => "StartRename",
             Self::ZoomIn => "ZoomIn",
@@ -784,6 +787,7 @@ impl Action {
                 | Action::LayerUp
                 | Action::LayerDown
                 | Action::ToggleVisible(_)
+                | Action::SetLayerVisible(..)
                 | Action::SetBlend(..)
                 | Action::StartRename(_)
                 | Action::HistoryGoTo(_)
@@ -1683,6 +1687,25 @@ impl AppState {
                 }
                 if let Some(visible) = self.session.doc.layer(id).map(|l| l.visible()) {
                     let _ = self.session.doc.set_layer_visible(id, !visible);
+                    self.session.mark_content_modified();
+                }
+            }
+            Action::SetLayerVisible(id, visible) => {
+                if stroking {
+                    return refuse(self);
+                }
+                let changed = self
+                    .session
+                    .doc
+                    .layer(id)
+                    .is_some_and(|l| l.visible() != visible);
+                if changed
+                    && self
+                        .session
+                        .doc
+                        .set_layer_visible_coalescing(id, visible, true)
+                        .is_ok()
+                {
                     self.session.mark_content_modified();
                 }
             }

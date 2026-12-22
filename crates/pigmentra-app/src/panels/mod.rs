@@ -15,6 +15,7 @@ pub mod color_window;
 pub mod colorsets;
 pub mod effect_props;
 pub mod effect_rows;
+pub mod eye_paint;
 pub mod fill_props;
 pub mod grunge_picker;
 pub mod hide_drawer;

@@ -32,5 +32,6 @@ pub fn tool_props_and_canvas(h: &Harness<'_, PigmentraApp>) -> Rect {
 }
 
 mod distribute;
+mod eye_drag;
 mod fillfx_gui;
 mod stroke_look;

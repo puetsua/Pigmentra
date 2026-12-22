@@ -5571,11 +5571,11 @@
         "files": [
           {
             "path": "crates/pigmentra-app/assets/fonts/PigmentraUITC-Regular.ttf",
-            "sha256": "8acd8705823dce2dbd72c0c027e73bfde6aea1e2d07770b12454930a8c20ebb8"
+            "sha256": "116f9c53a08b5ec7b46da26dc3056f6c8a54da4e8ecc0a804666e41b5cd5ff5e"
           },
           {
             "path": "crates/pigmentra-app/assets/fonts/PigmentraUITC-Bold.ttf",
-            "sha256": "dee943067ae178595a1de94e67851b7ed504845f21836a33b57ade258174b63e"
+            "sha256": "08ca4f3d560b2168a165b164d685feddfe5eb4d160a0ba1bb9d48ec047df4e15"
           },
           {
             "path": "crates/pigmentra-app/assets/fonts/OFL-NotoSansTC.txt",
@@ -5584,7 +5584,7 @@
         ],
         "license_file": {
           "path": "crates/pigmentra-app/assets/fonts/THIRD-PARTY-NOTICES-NotoSansTC.md",
-          "sha256": "cfd5fc71badccbd7535e759c9359c1f55e3c3e3a08409476e0ddf0226ed43fd1"
+          "sha256": "25e42fc82c4d1dbbb4ac7d298451f5666a539edda475fa8b727104dcb25645a0"
         },
         "file_globs": [
           "crates/pigmentra-app/assets/fonts/PigmentraUITC-*.ttf"

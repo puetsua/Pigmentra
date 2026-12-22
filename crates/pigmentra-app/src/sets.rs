@@ -723,6 +723,8 @@ impl AppState {
         self.ui.renaming = None;
         self.ui.layer_drag = None;
         self.ui.mask_drag = None;
+        self.ui.layer_eye_paint = None;
+        self.ui.set_eye_paint = None;
         self.ui.popup = None;
         // 打っている文字は前の文書のもの（まとめた段は前の文書の履歴に残る）。開いた文書のテキストレイヤーのフォントは探し直して知らせる
         self.text.editing = None;

@@ -60,6 +60,7 @@ impl Command {
             Self::Remove { .. } => HistoryKind::RemoveLayer,
             Self::Structure { .. } => HistoryKind::LayerOrder,
             Self::Property { .. } => HistoryKind::LayerProperties,
+            Self::Visibility { .. } => HistoryKind::LayerProperties,
             Self::ChannelEnabled { .. } | Self::ChannelInfo { .. } => HistoryKind::Channel,
             Self::FillValue { .. } | Self::FillChannel { .. } | Self::Projection { .. } => {
                 HistoryKind::Fill

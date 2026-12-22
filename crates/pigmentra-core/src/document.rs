@@ -441,6 +441,12 @@ pub(crate) enum Command {
         old: Property,
         new: Property,
     },
+    /// 複数のレイヤーの表示をまとめて変える（目のアイコンをなぞるドラッグを 1 回の Undo にする）。`changes` は変えた
+    /// レイヤーと変える前の表示（最初に変えた順）、`visible` は全部に当てる表示。
+    Visibility {
+        changes: Vec<(LayerId, bool)>,
+        visible: bool,
+    },
     /// チャンネルの有効・無効。有効にして初めて面ができたときは、取り消しで（空の）面を外し、やり直しで作り直す
     /// （ストロークの段は面をレイヤーとチャンネルで引くので、作り直した面へ戻せる）。
     ChannelEnabled {
@@ -574,6 +580,8 @@ pub(crate) enum CoalesceKey {
     Text(LayerId),
     /// レイヤーの定規（ドラッグ・スライダー）。
     Rulers(LayerId),
+    /// 目のアイコンをなぞるドラッグの表示の変更（続けて呼んだ別のレイヤーも 1 回の Undo にまとめる）。
+    Visibility,
 }
 
 /// 変化の記録: チャンネルごとに、タイルが最後に変わった通し番号。
@@ -953,6 +961,33 @@ impl Document {
         self.set_property(id, Property::Visible(visible), None)
     }
 
+    /// レイヤーの表示を設定する。`coalesce` なら、続けて呼んだ別のレイヤーの表示の変更も同じ 1 回の Undo へまとめる
+    /// （目のアイコンを押したままなぞるドラッグ。終わりに `end_coalescing`）。
+    pub fn set_layer_visible_coalescing(
+        &mut self,
+        id: LayerId,
+        visible: bool,
+        coalesce: bool,
+    ) -> Result<(), CoreError> {
+        if !coalesce {
+            return self.set_layer_visible(id, visible);
+        }
+        self.ensure_no_stroke()?;
+        let layer = &self.layers[self.index_of(id)?];
+        if layer.visible == visible {
+            return Ok(());
+        }
+        let old = layer.visible;
+        self.record(
+            Command::Visibility {
+                changes: vec![(id, old)],
+                visible,
+            },
+            64,
+            Some(CoalesceKey::Visibility),
+        )
+    }
+
     /// 不透明度 0〜1。coalesce なら、間に何も無い同じレイヤーの不透明度の変更へまとめる（スライダーのドラッグ。終わりに `end_coalescing`）。
     pub fn set_layer_opacity(
         &mut self,
@@ -1073,6 +1108,20 @@ impl Document {
                 let top = &mut self.undo.last_mut().expect("空でない").command;
                 match (top, command) {
                     (Command::Property { new: n, .. }, Command::Property { new, .. }) => *n = new,
+                    (
+                        Command::Visibility {
+                            changes: top,
+                            visible: top_visible,
+                        },
+                        Command::Visibility { changes, visible },
+                    ) => {
+                        for (id, old) in changes {
+                            if !top.iter().any(|(changed, _)| *changed == id) {
+                                top.push((id, old));
+                            }
+                        }
+                        *top_visible = visible;
+                    }
                     (
                         Command::FillValue {
                             new: n,
@@ -1767,6 +1816,15 @@ impl Document {
             }
             Command::Property { id, old, new } => {
                 self.set_property_value(*id, if backwards { old.clone() } else { new.clone() })
+            }
+            Command::Visibility { changes, visible } => {
+                for &(id, old) in changes.iter() {
+                    self.set_property_value(
+                        id,
+                        Property::Visible(if backwards { old } else { *visible }),
+                    )?;
+                }
+                Ok(())
             }
             Command::ChannelEnabled {
                 id,

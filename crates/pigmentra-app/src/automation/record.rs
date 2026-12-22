@@ -39,6 +39,8 @@ enum MergeKey {
     Adjust(LayerId),
     Settings(FilterId),
     Strength(FilterId),
+    /// 目のアイコンをなぞるドラッグのレイヤー表示（続く操作の命令を前の段へ足す）。
+    VisibleLayers,
 }
 
 /// 記録した 1 つの操作。
@@ -301,8 +303,13 @@ pub fn after(app: &mut AppState, pending: Option<Pending>) {
                 && rec.top == Some(p.rev_before);
             if let (true, Some(key)) = (merged_in_core, merge) {
                 if let Some(last) = rec.entries.last_mut().filter(|e| e.merge == Some(key)) {
-                    for (old, new) in last.commands.iter_mut().zip(commands) {
-                        merge_into(old, new);
+                    if key == MergeKey::VisibleLayers {
+                        // レイヤーごとに 1 つの LayerSet 命令なので、別のレイヤーの命令は前の段へ足す
+                        last.commands.extend(commands);
+                    } else {
+                        for (old, new) in last.commands.iter_mut().zip(commands) {
+                            merge_into(old, new);
+                        }
                     }
                     last.rev_after = now;
                     rec.top = Some(now);
@@ -678,6 +685,18 @@ fn plan(app: &AppState, rec: &Recorder, action: &Action) -> Plan {
             }),
             None,
         ),
+        Action::SetLayerVisible(id, visible) => match doc.layer(*id) {
+            Some(l) if l.visible() != *visible => one(
+                lref(*id).map(|layer| {
+                    Command::LayerSet(LayerSetArgs {
+                        visible: Some(*visible),
+                        ..layer_set(layer)
+                    })
+                }),
+                Some(MergeKey::VisibleLayers),
+            ),
+            _ => Plan::Skip,
+        },
         Action::SetBlend(id, mode) => one(
             lref(*id).map(|layer| {
                 Command::LayerSet(LayerSetArgs {
