@@ -3,7 +3,7 @@
 
 画面のフォント BIZ UDPGothic（日本語）は、繁體中文の字の一部（「值」「內」「說」「啟」「產」など）と、注音符号（ㄅ〜ㄩ・拡張・声調記号）を
 持たない。egui の既定のフォントにも漢字・注音符号は無いので、そのままでは空白になる。そこで、Big5 の常用字（第一字面 A440〜C67E）と
-`locales/zh-TW/*.ftl` に出てくる字、注音符号（Bopomofo U+3105〜U+312F・拡張 U+31A0〜U+31BF・声調記号）のうち、BIZ UDPGothic に無い
+`locales/zh-TW/*.ftl` に出てくる字、注音符号（Bopomofo U+3105〜U+312F・拡張 U+31A0〜U+31BB・声調記号）のうち、BIZ UDPGothic に無い
 ものだけを Noto Sans TC（SIL Open Font License 1.1）から抜き出し、画面のフォントの後ろに置く
 （`crates/pigmentra-app/src/ui/fonts.rs`）。BIZ UDPGothic が持つ字は、今までどおり BIZ UDPGothic の字形で出る。
 
@@ -78,9 +78,9 @@ def locale_chars() -> set[int]:
 
 
 def bopomofo_chars() -> set[int]:
-    """注音符号（Bopomofo）と声調記号（Bopomofo は BIZ UDPGothic に無い）。"""
+    """注音符号（Bopomofo）と声調記号（Bopomofo は BIZ UDPGothic に無い）。原本の Noto Sans TC にある拡張は U+31A0〜U+31BB。"""
     out = set(range(0x3105, 0x3130))  # ㄅ〜ㄩ
-    out.update(range(0x31A0, 0x31C0))  # 注音符号拡張
+    out.update(range(0x31A0, 0x31BC))  # 注音符号拡張（原本にある範囲）
     out.update([0x02C7, 0x02C9, 0x02CA, 0x02CB, 0x02D9, 0x02EA, 0x02EB])
     return out
 

@@ -5584,7 +5584,7 @@
         ],
         "license_file": {
           "path": "crates/pigmentra-app/assets/fonts/THIRD-PARTY-NOTICES-NotoSansTC.md",
-          "sha256": "bb4e1d9a74d261d2f07822443304e3d7583e38675c776ed45037446a4379210d"
+          "sha256": "25e42fc82c4d1dbbb4ac7d298451f5666a539edda475fa8b727104dcb25645a0"
         },
         "file_globs": [
           "crates/pigmentra-app/assets/fonts/PigmentraUITC-*.ttf"

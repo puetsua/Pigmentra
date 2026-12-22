@@ -102,26 +102,33 @@ fn check_eight_glyph(family: FontFamily, size: f32, label: &str) {
 }
 
 #[test]
-fn bundled_tc_fonts_include_bopomofo_and_tone_marks() {
-    // BIZ UDPGothic が持たない注音符号（ㄅ〜ㄩ・拡張）と声調記号を、同梱の補いフォントが持つ。
-    for (name, bytes) in [
+fn bundled_ui_fonts_cover_bopomofo_and_tone_marks() {
+    // BIZ UDPGothic と同梱の補いフォントの並びで、注音符号（ㄅ〜ㄩ・原本にある拡張 U+31A0〜U+31BB）と声調記号を描ける。
+    // 固定した Noto Sans TC の原本には U+31BC〜U+31BF が無いので、補いの対象は U+31BB まで。
+    for (name, biz_bytes, tc_bytes) in [
         (
-            "PigmentraUITC-Regular.ttf",
+            "Regular",
+            &include_bytes!("../../assets/fonts/BIZUDPGothic-Regular.ttf")[..],
             &include_bytes!("../../assets/fonts/PigmentraUITC-Regular.ttf")[..],
         ),
         (
-            "PigmentraUITC-Bold.ttf",
+            "Bold",
+            &include_bytes!("../../assets/fonts/BIZUDPGothic-Bold.ttf")[..],
             &include_bytes!("../../assets/fonts/PigmentraUITC-Bold.ttf")[..],
         ),
     ] {
-        let font = FontRef::new(bytes).expect("bundled TC font readable");
-        let cmap = font.charmap();
+        let biz = FontRef::new(biz_bytes).expect("bundled BIZ font readable");
+        let tc = FontRef::new(tc_bytes).expect("bundled TC font readable");
+        let (biz_map, tc_map) = (biz.charmap(), tc.charmap());
         for cp in (0x3105u32..=0x312F)
             .chain(0x31A0..=0x31BB)
-            .chain([0x02C9, 0x02CA, 0x02CB, 0x02EA, 0x02EB])
+            .chain([0x02C7, 0x02C9, 0x02CA, 0x02CB, 0x02D9, 0x02EA, 0x02EB])
         {
             let ch = char::from_u32(cp).expect("valid scalar");
-            assert!(cmap.map(ch).is_some(), "{name}: missing U+{cp:04X} {ch}");
+            assert!(
+                biz_map.map(ch).is_some() || tc_map.map(ch).is_some(),
+                "{name}: UI font fallback stack is missing U+{cp:04X} {ch}"
+            );
         }
     }
 }
