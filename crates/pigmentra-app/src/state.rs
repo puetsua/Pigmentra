@@ -322,13 +322,6 @@ impl ColorState {
         self.sync_hsv();
     }
 
-    pub fn defaults(&mut self) {
-        self.main = [0.0, 0.0, 0.0, 1.0];
-        self.sub = [1.0, 1.0, 1.0, 1.0];
-        self.picked_for = None;
-        self.sync_hsv();
-    }
-
     /// 描き始めたメインの色を、使った色の先頭に足す（同じ色は前へ移す）。
     pub fn remember(&mut self) {
         let c = self.main;
@@ -561,7 +554,6 @@ pub enum Action {
     ResetLayout,
     SelectTool(Tool),
     SwapColors,
-    DefaultColors,
     BrushSmaller,
     BrushLarger,
     /// 消すモードを入れる・切る（入っている間は、今のブラシの形のまま消す。ブラシには保存しない）。
@@ -707,7 +699,6 @@ impl Action {
             Self::ResetLayout => "ResetLayout",
             Self::SelectTool(..) => "SelectTool",
             Self::SwapColors => "SwapColors",
-            Self::DefaultColors => "DefaultColors",
             Self::BrushSmaller => "BrushSmaller",
             Self::BrushLarger => "BrushLarger",
             Self::ToggleEraseMode => "ToggleEraseMode",
@@ -1759,7 +1750,6 @@ impl AppState {
             // 描くツールを選んだら、ペイントのモードへ（`switch_to`）
             Action::SelectTool(tool) => _ = self.switch_tool(tool, false),
             Action::SwapColors => self.color.swap(),
-            Action::DefaultColors => self.color.defaults(),
             Action::BrushSmaller => self.brush.radius = (self.brush.radius / 1.15).max(0.5),
             Action::BrushLarger => self.brush.radius = (self.brush.radius * 1.15).min(MAX_RADIUS),
             Action::ToggleEraseMode => self.m2.erase_mode = !self.m2.erase_mode,

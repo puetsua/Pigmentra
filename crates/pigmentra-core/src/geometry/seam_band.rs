@@ -421,11 +421,11 @@ fn polar(j: DMat2) -> [f64; 4] {
     let (a, b, c, d) = (j.x_axis.x, j.y_axis.x, j.x_axis.y, j.y_axis.y);
     let rotation = |p: f64, q: f64| -> Option<[f64; 4]> {
         let l = (p * p + q * q).sqrt();
-        (l > 1e-12 && l.is_finite()).then(|| [p / l, -q / l, q / l, p / l])
+        (l > 1e-12 && l.is_finite()).then_some([p / l, -q / l, q / l, p / l])
     };
     let reflection = |p: f64, q: f64| -> Option<[f64; 4]> {
         let l = (p * p + q * q).sqrt();
-        (l > 1e-12 && l.is_finite()).then(|| [p / l, q / l, q / l, -p / l])
+        (l > 1e-12 && l.is_finite()).then_some([p / l, q / l, q / l, -p / l])
     };
     let r = if a * d - b * c >= 0.0 {
         rotation(a + d, c - b)

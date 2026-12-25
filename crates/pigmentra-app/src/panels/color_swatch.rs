@@ -1,6 +1,6 @@
-//! メインの色（描画色）とサブの色（背景色）の 2 枚。左のツールの帯の一番下の端（最後のツールのすぐ下ではなく、帯の下に付ける。
-//! Photoshop のツールの帯の色と同じ位置）に置き、描画色が左上・背景色が右下に重なる。右上に入れ替え（X）、左下に初期設定（D）の小さなボタン。
-//! 背景色の四角を押しても入れ替わる。帯の幅（アイコンの幅）に収め、ツールチップと X・D のキーは変えない。
+//! メインの色（描画色）・サブの色（背景色）・消すモードの 3 択。左のツールの帯の一番下の端（最後のツールのすぐ下ではなく、
+//! 帯の下に付ける。Photoshop のツールの帯の色と同じ位置）に置き、メインの色が左上・サブの色が右下に重なる。
+//! 右上に入れ替え（X）、左下に消すモードの小さなボタン。サブの色の四角を押しても入れ替わりメインの色に戻る。
 
 use egui::{pos2, vec2, Rect, Ui};
 
@@ -33,13 +33,13 @@ pub fn area(strip: Rect) -> Rect {
     )
 }
 
-/// 組の中の 4 つの部品の場所（描画色・背景色・入れ替え・初期設定）。
+/// 組の中の 4 つの部品の場所（メインの色・サブの色・入れ替え・消すモード）。
 #[derive(Clone, Copy, Debug)]
 pub struct Parts {
     pub main: Rect,
     pub sub: Rect,
     pub swap: Rect,
-    pub default: Rect,
+    pub erase: Rect,
 }
 
 pub fn parts(area: Rect) -> Parts {
@@ -49,14 +49,15 @@ pub fn parts(area: Rect) -> Parts {
         main: at(0.0, 4.0, 20.0),
         sub: at(14.0, 17.0, 20.0),
         swap: at(21.0, 0.0, 13.0),
-        default: at(0.0, 28.0, 13.0),
+        erase: at(0.0, 28.0, 13.0),
     }
 }
 
-/// 2 枚の色と、入れ替え・初期設定のボタンを `area`（`area()` が返す場所）に描く。
+/// メインの色・サブの色・入れ替え・消すモードのボタンを `area`（`area()` が返す場所）に描く。
 pub fn draw(ui: &mut Ui, app: &mut AppState, area: Rect) {
     let lang = app.lang;
     let parts = parts(area);
+    let erasing = app.m2.erase_mode;
     if w::color_swatch(
         ui,
         parts.sub,
@@ -72,9 +73,12 @@ pub fn draw(ui: &mut Ui, app: &mut AppState, area: Rect) {
     .clicked()
     {
         app.apply(Action::SwapColors);
+        if erasing {
+            app.apply(Action::ToggleEraseMode);
+        }
     }
     w::fill(ui.painter(), parts.main.expand(1.0), t::PANEL_BG);
-    let _ = w::color_swatch(
+    if w::color_swatch(
         ui,
         parts.main,
         "color.main",
@@ -85,7 +89,15 @@ pub fn draw(ui: &mut Ui, app: &mut AppState, area: Rect) {
             to_hex(app.color.main)
         ),
         true,
-    );
+    )
+    .clicked()
+        && erasing
+    {
+        app.apply(Action::ToggleEraseMode);
+    }
+    if !erasing {
+        w::outline(ui.painter(), parts.main, t::ACCENT, 1.5, 3.0);
+    }
     if w::icon_button(
         ui,
         parts.swap,
@@ -102,17 +114,22 @@ pub fn draw(ui: &mut Ui, app: &mut AppState, area: Rect) {
     }
     if w::icon_button(
         ui,
-        parts.default,
-        "color.default",
-        "restart_alt",
-        &default_tip(lang, app.mode),
-        false,
+        parts.erase,
+        "color.erase",
+        if erasing {
+            "tools/eraser_selected"
+        } else {
+            "tools/eraser"
+        },
+        &erase_tip(lang, app.mode),
+        erasing,
         true,
         11.0,
     )
     .clicked()
+        && !erasing
     {
-        app.apply(Action::DefaultColors);
+        app.apply(Action::ToggleEraseMode);
     }
 }
 
@@ -125,11 +142,11 @@ pub fn swap_tip(lang: crate::lang::Lang, mode: crate::mode::EditorMode) -> Strin
     )
 }
 
-/// 初期設定の色のボタンのツールチップ（キーは今の割り当て）。
-pub fn default_tip(lang: crate::lang::Lang, mode: crate::mode::EditorMode) -> String {
+/// 消すモードのボタンのツールチップ（キーは今の割り当て）。
+pub fn erase_tip(lang: crate::lang::Lang, mode: crate::mode::EditorMode) -> String {
     crate::shortcuts::named_with_keys(
         lang,
-        lang.t("panels-default-colors-tip"),
-        &[crate::shortcuts::key_in("color.default", mode)],
+        lang.t("commands-erase-mode"),
+        &[crate::shortcuts::key_in("brush.erase_mode", mode)],
     )
 }

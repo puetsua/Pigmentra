@@ -42,7 +42,6 @@ commands-snap-to-ruler = 吸附至尺規
 commands-snap-to-special-ruler = 吸附至特殊尺規
 commands-switch-the-snapping-special-ruler = 切換吸附的特殊尺規
 commands-swap-main-and-sub-colors = 交換主色與副色
-commands-default-colors = 預設顏色
 commands-smaller-brush = 縮小筆刷
 commands-larger-brush = 放大筆刷
 commands-erase-mode = 擦除模式

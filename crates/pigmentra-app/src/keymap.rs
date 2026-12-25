@@ -449,7 +449,6 @@ pub fn bindings() -> Vec<KeyBinding> {
             .paint(),
         kb(none, Key::Q, "fill.toggle_handles").paint(),
         kb(none, Key::X, "color.swap").paint(),
-        kb(none, Key::D, "color.default").paint(),
         kb(none, Key::OpenBracket, "brush.smaller").paint(),
         kb(none, Key::CloseBracket, "brush.larger").paint(),
         kb(none, Key::H, "view.flip"),
@@ -831,7 +830,7 @@ pub fn hold_down(i: &InputState, command: &str) -> bool {
 }
 
 /// 視点の移動キーの押し（繰り返しを含む。Shift 以外の修飾キーが無いもの。Ctrl を押した Ctrl+S などは残す）を取り除く。右ボタンを押している
-/// 3D ビューの間（`flying`）は、W/A/S/D/Q/E をキーの表に渡さない（ツールの切り替え・初期設定の色・塗りつぶしの取っ手に行かない）。
+/// 3D ビューの間（`flying`）は、W/A/S/D/Q/E をキーの表に渡さない（ツールの切り替え・塗りつぶしの取っ手に行かない）。
 /// `held` は、移動の間に押されていた移動キー: 右ボタンを先に離しても、そのキーが押されたままの間は、OS のキーの繰り返し（`repeat` の押し）が
 /// 続くので、キーを離すまで取り除き続ける。離して押し直せば、今までどおり表へ届く。
 pub fn take_fly_keys(i: &mut InputState, held: &mut Vec<Key>, flying: bool) {

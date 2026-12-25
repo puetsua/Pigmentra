@@ -33,7 +33,7 @@ Press Keyboard Shortcuts on the left of Edit → Settings… (`Ctrl+,`) to view 
 
 ## Modes and pie menus
 
-There are four modes: Paint, Edit, Pose and Hide. You paint only in Paint mode. The tool keys, the brush size (`[` / `]`), swapping colors and the default colors (`X` / `D`), the keys for paths and point gradients, Quick Mask (`Shift+Q`), the arrow keys of Move / Transform, screen color picking (Windows), and the keys that change pixels (`Delete` for Erase Selection, `Ctrl+X` for Cut, `Ctrl+V` for Paste, `Ctrl+E` for Merge Down and `Ctrl+Shift+E` for Merge Visible) work only in Paint mode. Menu items and buttons work in every mode (menus show only the keys that work in the current mode).
+There are four modes: Paint, Edit, Pose and Hide. You paint only in Paint mode. The tool keys, the brush size (`[` / `]`), swapping colors (`X`), the keys for paths and point gradients, Quick Mask (`Shift+Q`), the arrow keys of Move / Transform, screen color picking (Windows), and the keys that change pixels (`Delete` for Erase Selection, `Ctrl+X` for Cut, `Ctrl+V` for Paste, `Ctrl+E` for Merge Down and `Ctrl+Shift+E` for Merge Visible) work only in Paint mode. Menu items and buttons work in every mode (menus show only the keys that work in the current mode).
 
 | Action | Input |
 |---|---|
@@ -180,7 +180,6 @@ The side buttons act as the right button (in 2D they pick a color; in 3D they or
 | Finish Path (Path) | `Enter` |
 | Projection Handles | `Q` |
 | Swap Main and Sub Colors | `X` |
-| Default Colors | `D` |
 | Smaller Brush | `[` |
 | Larger Brush | `]` |
 | Hide Window and Pick Screen Color (Windows) | `Ctrl+Alt+Shift+I` |

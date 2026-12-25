@@ -2,7 +2,7 @@
 //!   cargo run --release -p pigmentra-core --example export_bench [回数]
 //! 4096² で、全チャンネルに全タイル乱数のレイヤーを 1 つずつ持つ文書（Height → Normal 有効）の各テンプレートの画像の Build と、乱数の三角形
 //! 20000 個の覆い、塗り広げ（16 テクセル・全部）、大きなアイランド（2 三角形）の覆いと外の塗り広げ。`RAYON_NUM_THREADS=1` で 1 スレッドの時間。
-#![allow(clippy::chunks_exact_to_as_chunks)]
+#![allow(unknown_lints, clippy::chunks_exact_to_as_chunks)]
 
 use std::time::Instant;
 

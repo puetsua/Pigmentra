@@ -42,7 +42,6 @@ commands-snap-to-ruler = 定規にスナップ
 commands-snap-to-special-ruler = 特殊定規にスナップ
 commands-switch-the-snapping-special-ruler = スナップする特殊定規の切り替え
 commands-swap-main-and-sub-colors = メインとサブの色を入れ替え
-commands-default-colors = 初期設定の色
 commands-smaller-brush = ブラシを小さく
 commands-larger-brush = ブラシを大きく
 commands-erase-mode = 消すモード

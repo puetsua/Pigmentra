@@ -1774,8 +1774,13 @@ impl AppState {
     /// ここへ来る（`begin_canvas_stroke`）。
     pub fn begin_stroke_with(&mut self, id: LayerId, brush: &Brush) -> Result<Stroke, CoreError> {
         if self.m2.edit_mask {
-            let mut stroke = self.session.doc.begin_brush_mask_stroke(id, brush)?;
-            self.use_reference_lines(&mut stroke, brush)?;
+            let mut stroke_brush = brush.clone();
+            stroke_brush.base.erase = mask_reveals(self, id, brush.base.erase);
+            let mut stroke = self
+                .session
+                .doc
+                .begin_brush_mask_stroke(id, &stroke_brush)?;
+            self.use_reference_lines(&mut stroke, &stroke_brush)?;
             return Ok(stroke);
         }
         let mut stroke = if self.paints_material() {

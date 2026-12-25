@@ -2277,9 +2277,9 @@ impl Document {
 
     /// ストロークが作った面が空なら外し、チャンネルを無効に戻す（作る前と同じ合成に）。外したら true。
     fn drop_empty_created_surface(&mut self, index: usize, channel: Channel) -> bool {
-        if !self.layers[index]
+        if self.layers[index]
             .surface(channel)
-            .is_some_and(|s| s.tile_count() == 0)
+            .is_none_or(|s| s.tile_count() != 0)
         {
             return false;
         }

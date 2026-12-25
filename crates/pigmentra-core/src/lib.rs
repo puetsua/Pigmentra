@@ -37,7 +37,7 @@
 //! ```
 
 // 画素（4 バイト）を chunks_exact(4) で回すのは読みやすさのため。0〜1 への切り詰めは C# と同じ比較の順で書く（f64::clamp にしない）。
-#![allow(clippy::chunks_exact_to_as_chunks, clippy::manual_clamp)]
+#![allow(unknown_lints, clippy::chunks_exact_to_as_chunks, clippy::manual_clamp)]
 
 mod adjust;
 pub mod blend;

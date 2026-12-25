@@ -228,7 +228,6 @@ panels-number-of-steps-per-colour-tip = Number of steps per colour
 panels-background-color-click-to-swap-tip = Background color. Click to swap with the foreground color.
 panels-foreground-color-the-color-the-tip = Foreground color (the color the brush paints)
 panels-swap-foreground-and-background-colors-tip = Swap foreground and background colors
-panels-default-colors-tip = Default colors
 panels-close-tip = Close
 panels-opacity-tip = Opacity
 panels-use-paint-color = Use Paint Color
@@ -505,7 +504,7 @@ panels-use-this-layer-in-what-tip = Use this layer in { $name } (what it holds t
 panels-use-the-layer-s-blend-tip = Use the layer's blend mode and opacity in { $name } again
 panels-layer-mask = Layer Mask
 panels-paint-on-mask = Paint on Mask
-panels-strokes-go-to-the-mask-tip = Strokes go to the mask: painting hides, erasing reveals
+panels-strokes-go-to-the-mask-tip = Strokes go to the mask: painting reveals, erasing hides
 panels-density = Density
 panels-how-strongly-the-mask-hides-tip = How strongly the mask hides (0% = as if there were no mask)
 panels-enabled = Enabled

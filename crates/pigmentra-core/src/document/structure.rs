@@ -687,9 +687,9 @@ impl Document {
         let i = self.index_of(id)?;
         let layer = &mut self.layers[i];
         if layer.kind != LayerKind::Raster
-            || !layer
+            || layer
                 .surface(Channel::Color)
-                .is_some_and(|s| s.tile_count() == 0)
+                .is_none_or(|s| s.tile_count() != 0)
         {
             return Ok(());
         }
