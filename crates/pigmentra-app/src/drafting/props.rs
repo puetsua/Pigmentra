@@ -54,6 +54,7 @@ pub fn options(ui: &mut Ui, app: &mut AppState, r: Rect, mut x: f32) {
     }
     let at = |x: f32| Rect::from_min_size(pos2(x, r.top() + 6.0), vec2(28.0, r.height() - 12.0));
     crate::rulers::tool::snap_buttons(ui, app, at(x), at(x + 31.0));
+    crate::rulers::tool::see_through_button(ui, app, at(x + 62.0));
 }
 
 /// 図形のツールプロパティ: 図形の種類・線か塗り・角の丸み（長方形）と、描くときの直径・不透明度（ブラシと共通）。

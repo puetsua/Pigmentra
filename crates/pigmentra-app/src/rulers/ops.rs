@@ -51,6 +51,8 @@ pub enum RulerAction {
     },
     /// スナップする特殊定規を、見えている特殊定規の中で次へ回す（今の描いているビューの空間で）。
     SwitchSpecial,
+    /// 効いている 3D の対称定規の「見えない面にも写す」を切り替える（無ければ何もしない）。
+    ToggleSeeThrough,
 }
 
 impl RulerAction {
@@ -167,6 +169,7 @@ impl AppState {
                 Ok(())
             }
             RulerAction::SwitchSpecial => self.ruler_switch_special(),
+            RulerAction::ToggleSeeThrough => self.ruler_toggle_see_through(),
             RulerAction::Select(_)
             | RulerAction::ToggleSnapRuler
             | RulerAction::ToggleSnapSpecial
@@ -284,14 +287,30 @@ impl AppState {
         self.rulers.snap_special = true;
         Ok(())
     }
+
+    /// 効いている 3D の対称定規の「見えない面にも写す」を切り替える。無ければ何もしない。
+    fn ruler_toggle_see_through(&mut self) -> Result<(), CoreError> {
+        let Some((owner, ruler)) = self
+            .active_3d_symmetry_ruler()
+            .map(|(o, r)| (o, r.clone()))
+        else {
+            return Ok(());
+        };
+        let mut next = ruler;
+        next.see_through = !next.see_through;
+        self.ruler_put(owner, next, false)
+    }
 }
 
-/// これから作る定規にツールの設定（パースの点の数、対称の線の本数と線対称）を当てる。
+/// これから作る定規にツールの設定（パースの点の数、対称の線の本数と線対称、3D 対称の見えない面にも写す）を当てる。
 pub fn configure_new(state: &RulerState, mut r: Ruler) -> Ruler {
     r.two_points = state.kind == RulerKind::Perspective && state.two_points;
     if state.kind == RulerKind::Symmetry {
         r.lines = super::fit_lines(state.lines, state.line_symmetry);
         r.line_symmetry = state.line_symmetry;
+        if r.space() == RulerSpace::Model {
+            r.see_through = state.see_through;
+        }
     }
     r
 }

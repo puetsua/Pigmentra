@@ -163,6 +163,18 @@ impl AppState {
         Some((owner, ruler))
     }
 
+    /// 描くレイヤーから見て、3D ビューでスナップ対象に選ばれている 3D の対称定規（`snap_special` の入り切りに関わらず返す）。
+    pub fn active_3d_symmetry_ruler(&self) -> Option<(LayerId, &Ruler)> {
+        let special = self
+            .session
+            .doc
+            .snapping_special_rulers(self.session.selected_layer);
+        special
+            .model
+            .filter(|r| r.ruler.kind == RulerKind::Symmetry)
+            .map(|r| (r.owner, r.ruler))
+    }
+
     /// 描く所の対称定規が効いていないときの断りの文。「特殊定規にスナップ」が切れているせいで効いていない（入れれば効く）ときはそれを、
     /// 対称定規が無いときは無いことを言う。
     pub fn no_symmetry_reason(&self, place: Place, drawing: LayerId) -> &'static str {

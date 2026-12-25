@@ -486,6 +486,11 @@ pub static COMMANDS: &[Command] = &[
         |l| l.t("commands-show-symmetry-guide"),
         || Action::Ruler(crate::rulers::RulerAction::ToggleShowSymmetry),
     ),
+    press_named(
+        "ruler.symmetry_hidden_surfaces",
+        |l| l.t("commands-paint-hidden-surfaces"),
+        || Action::Ruler(crate::rulers::RulerAction::ToggleSeeThrough),
+    ),
     // UI を隠す・戻す（既定のキーは Tab）
     press_named(
         "view.toggle_ui",

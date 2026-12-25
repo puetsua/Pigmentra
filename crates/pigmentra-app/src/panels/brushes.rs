@@ -791,6 +791,9 @@ pub fn options(ui: &mut Ui, app: &mut AppState, r: Rect, x: f32) {
     let l = app.lang;
     let editable = !app.is_stroking();
     crate::rulers::tool::snap_buttons(ui, app, next(28.0), next(28.0));
+    if app.active_3d_symmetry_ruler().is_some() {
+        crate::rulers::tool::see_through_button(ui, app, next(28.0));
+    }
     let b = &mut app.brush;
     let out = w::slider(
         ui,

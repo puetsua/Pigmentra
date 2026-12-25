@@ -42,6 +42,7 @@ commands-snap-to-ruler = 吸附至尺規
 commands-snap-to-special-ruler = 吸附至特殊尺規
 commands-switch-the-snapping-special-ruler = 切換吸附的特殊尺規
 commands-show-symmetry-guide = 顯示對稱輔助線
+commands-paint-hidden-surfaces = 3D 對稱：也繪製看不見的面
 commands-swap-main-and-sub-colors = 交換主色與副色
 commands-smaller-brush = 縮小筆刷
 commands-larger-brush = 放大筆刷

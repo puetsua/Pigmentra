@@ -690,7 +690,7 @@ fn model_fields(
                 &format!("ruler.{}.see_through", r.id),
                 lang.t("rulers-paint-hidden-surfaces"),
                 r.see_through,
-                gate.tip(None),
+                gate.tip(Some(lang.t("rulers-paint-hidden-surfaces-tip"))),
                 gate.enabled,
             ) {
                 let mut next = r.clone();
