@@ -75,6 +75,35 @@ pub fn snap_buttons(ui: &mut Ui, app: &mut AppState, straight: Rect, special: Re
     }
 }
 
+/// 効いている 3D 対称定規があるときだけ出す「見えない面にも写す」ボタン（オプションバー）。
+pub fn see_through_button(ui: &mut Ui, app: &mut AppState, at: Rect) {
+    let Some((_, ruler)) = app.active_3d_symmetry_ruler() else {
+        return;
+    };
+    let on = ruler.see_through;
+    let enabled = app.can_edit();
+    let action = Action::Ruler(RulerAction::ToggleSeeThrough);
+    let tip = crate::shortcuts::tip_with_key(
+        app.lang,
+        app.lang.t("commands-paint-hidden-surfaces"),
+        &action,
+    );
+    if w::icon_button(
+        ui,
+        at,
+        "rulers.see_through",
+        "visibility",
+        &tip,
+        on,
+        enabled,
+        20.0,
+    )
+    .clicked()
+    {
+        app.apply(action);
+    }
+}
+
 /// オプションバー（定規のツール）。
 pub fn options(ui: &mut Ui, app: &mut AppState, r: Rect, mut x: f32) {
     let lang = app.lang;
@@ -120,6 +149,7 @@ pub fn options(ui: &mut Ui, app: &mut AppState, r: Rect, mut x: f32) {
     }
     let at = |x: f32| Rect::from_min_size(pos2(x, r.top() + 6.0), vec2(28.0, r.height() - 12.0));
     snap_buttons(ui, app, at(x), at(x + 31.0));
+    see_through_button(ui, app, at(x + 62.0));
 }
 
 /// 線の本数のスライダーの値を本数に（線対称は偶数だけ。いちばん近い偶数へ）。
@@ -200,6 +230,17 @@ pub fn props(ui: &mut Ui, app: &mut AppState, rows: &mut Rows, _ctx: &egui::Cont
             enabled,
         ) {
             app.rulers.set_line_symmetry(on);
+        }
+        if let Some(on) = toggle_row(
+            ui,
+            rows,
+            "props.ruler.see_through",
+            lang.t("rulers-paint-hidden-surfaces-3d"),
+            app.rulers.see_through,
+            Some(lang.t("rulers-paint-hidden-surfaces-tip")),
+            enabled,
+        ) {
+            app.rulers.see_through = on;
         }
     }
     if let Some(on) = toggle_row(

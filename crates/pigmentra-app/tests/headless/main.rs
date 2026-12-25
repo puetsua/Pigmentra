@@ -12,6 +12,7 @@ mod dialog_folder;
 mod livelink_files;
 mod recovery;
 mod save_reopen;
+mod symmetry_see_through;
 
 /// 画面の外枠（`PigmentraApp`）を直に持つテスト（ウィンドウを作らずフレームを回す）も、AppState の欄を運転の口で読み書きする。
 impl common::drive::Drive for pigmentra_app::PigmentraApp {

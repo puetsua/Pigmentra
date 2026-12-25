@@ -88,6 +88,8 @@ pub struct RulerState {
     /// 対称定規の線の本数（2〜16）と、線対称（偽は回転対称）。
     pub lines: u8,
     pub line_symmetry: bool,
+    /// これから作る 3D の対称定規の「見えない面にも写す」（既定は偽）。
+    pub see_through: bool,
     /// 最初の線（ほかの種類は a→b）の向きを刻みの倍数に丸める。
     pub angle_step: bool,
     pub step: u32,
@@ -115,6 +117,7 @@ impl Default for RulerState {
             two_points: false,
             lines: 2,
             line_symmetry: true,
+            see_through: false,
             angle_step: false,
             step: DEFAULT_STEP,
             on_layer: true,
