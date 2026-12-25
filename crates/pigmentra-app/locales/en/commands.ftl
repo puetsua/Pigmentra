@@ -41,6 +41,7 @@ commands-hide-or-show-the-ui = Hide or Show UI
 commands-snap-to-ruler = Snap to Ruler
 commands-snap-to-special-ruler = Snap to Special Ruler
 commands-switch-the-snapping-special-ruler = Switch the Snapping Special Ruler
+commands-show-symmetry-guide = Show Symmetry Guide
 commands-swap-main-and-sub-colors = Swap Main and Sub Colors
 commands-smaller-brush = Smaller Brush
 commands-larger-brush = Larger Brush

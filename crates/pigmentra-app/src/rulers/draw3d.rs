@@ -249,6 +249,9 @@ pub fn paint_shown(painter: &Painter, app: &AppState, rect: Rect) {
         return;
     }
     for shown in app.rulers_shown(Place::View3d) {
+        if shown.ruler.kind == RulerKind::Symmetry && !app.rulers.show_symmetry {
+            continue;
+        }
         paint_ruler(
             painter,
             app,

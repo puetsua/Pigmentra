@@ -13,9 +13,10 @@ use crate::state::AppState;
 pub enum RulerAction {
     /// 定規を選ぶ（画面だけ）。
     Select(Option<(LayerId, RulerId)>),
-    /// 「定規にスナップ」「特殊定規にスナップ」の入り切り（画面だけ）。
+    /// 「定規にスナップ」「特殊定規にスナップ」と、対称の補助表示の入り切り（画面だけ）。
     ToggleSnapRuler,
     ToggleSnapSpecial,
+    ToggleShowSymmetry,
     /// 新しい定規を作る（ID は付け直す。作る先はツールの「編集レイヤーに作成」。特殊定規は印を付けて選ぶ）。
     Create(Ruler),
     /// 持ち主の一覧の同じ ID の定規を、この値に替える。`coalesce` ならドラッグ・スライダーの途中を 1 回の取り消しにまとめる。
@@ -57,7 +58,10 @@ impl RulerAction {
     pub fn edits_document(&self) -> bool {
         !matches!(
             self,
-            RulerAction::Select(_) | RulerAction::ToggleSnapRuler | RulerAction::ToggleSnapSpecial
+            RulerAction::Select(_)
+                | RulerAction::ToggleSnapRuler
+                | RulerAction::ToggleSnapSpecial
+                | RulerAction::ToggleShowSymmetry
         )
     }
 }
@@ -92,6 +96,11 @@ impl AppState {
             RulerAction::ToggleSnapSpecial => {
                 if !self.is_stroking() {
                     self.rulers.snap_special = !self.rulers.snap_special;
+                }
+            }
+            RulerAction::ToggleShowSymmetry => {
+                if !self.is_stroking() {
+                    self.rulers.show_symmetry = !self.rulers.show_symmetry;
                 }
             }
             edit => {
@@ -160,7 +169,8 @@ impl AppState {
             RulerAction::SwitchSpecial => self.ruler_switch_special(),
             RulerAction::Select(_)
             | RulerAction::ToggleSnapRuler
-            | RulerAction::ToggleSnapSpecial => Ok(()),
+            | RulerAction::ToggleSnapSpecial
+            | RulerAction::ToggleShowSymmetry => Ok(()),
         }
     }
 

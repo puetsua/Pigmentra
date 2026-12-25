@@ -44,6 +44,7 @@ rulers-perspective = パース
 rulers-symmetry = 対称
 rulers-snap-to-ruler = 定規にスナップ
 rulers-snap-to-special-ruler = 特殊定規にスナップ
+rulers-show-symmetry-guide = 対称の補助線を表示
 rulers-delete = 削除
 rulers-angle-step = 角度の刻み
 rulers-step = 刻み

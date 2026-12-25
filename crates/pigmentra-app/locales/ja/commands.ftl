@@ -41,6 +41,7 @@ commands-hide-or-show-the-ui = UI を隠す・戻す
 commands-snap-to-ruler = 定規にスナップ
 commands-snap-to-special-ruler = 特殊定規にスナップ
 commands-switch-the-snapping-special-ruler = スナップする特殊定規の切り替え
+commands-show-symmetry-guide = 対称の補助線を表示
 commands-swap-main-and-sub-colors = メインとサブの色を入れ替え
 commands-smaller-brush = ブラシを小さく
 commands-larger-brush = ブラシを大きく
