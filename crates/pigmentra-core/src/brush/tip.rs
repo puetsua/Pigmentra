@@ -85,7 +85,7 @@ impl BrushTip {
     /// リボンの帯の読み: [`BrushTip::sample`] の、横（線の向き）の端は端の画素を延ばして読む形（縦の [0,1] の外は 0）。
     #[inline]
     pub(crate) fn sample_ribbon(&self, u: f64, v: f64) -> f64 {
-        if v < 0.0 || v > 1.0 {
+        if !(0.0..=1.0).contains(&v) {
             return 0.0;
         }
         let x = u * self.width as f64 - 0.5;

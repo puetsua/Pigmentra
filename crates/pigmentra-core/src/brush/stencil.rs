@@ -283,8 +283,8 @@ impl StencilImage {
         {
             return StencilTexel::default();
         }
-        if !(x >= 0.0 && x <= self.width as f64) && !repeat_x
-            || !(y >= 0.0 && y <= self.height as f64) && !repeat_y
+        if !(repeat_x || x >= 0.0 && x <= self.width as f64)
+            || !(repeat_y || y >= 0.0 && y <= self.height as f64)
         {
             return StencilTexel::default();
         }

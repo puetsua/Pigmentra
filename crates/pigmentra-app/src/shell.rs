@@ -206,7 +206,6 @@ pub fn menu_entries(app: &AppState, index: usize) -> Vec<Entry<Action>> {
                 tool_entry(Tool::Text),
                 Entry::Separator,
                 command_item(l, "color.swap", Action::SwapColors),
-                command_item(l, "color.default", Action::DefaultColors),
                 // 設定は、Unity の Edit ▸ Preferences と同じく編集のメニューの一番下（区切りの後）
                 Entry::Separator,
                 command_item(

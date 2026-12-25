@@ -493,11 +493,6 @@ pub static COMMANDS: &[Command] = &[
         |l| l.t("commands-swap-main-and-sub-colors"),
         || Action::SwapColors,
     ),
-    press_named(
-        "color.default",
-        |l| l.t("commands-default-colors"),
-        || Action::DefaultColors,
-    ),
     press("color.pick_screen", || {
         Action::ScreenPick(crate::screen_pick::Mode::Visible)
     }),
