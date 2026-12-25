@@ -26,6 +26,10 @@ on:
         description: 成果物の保存日数
         type: number
         default: 14
+      version-override:
+        description: タグから配布するときに Cargo.toml の版を上書きする（空ならそのまま）
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -65,6 +69,29 @@ jobs:
           rustup toolchain install stable --profile minimal --no-self-update
           rustup target add --toolchain stable ${{ matrix.rust_targets }}
       - run: rustup default stable
+      - name: タグの版を Cargo.toml と Cargo.lock に当てる
+        if: ${{ inputs.version-override != '' }}
+        env:
+          VERSION_OVERRIDE: ${{ inputs.version-override }}
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os, re
+          from pathlib import Path
+          version = os.environ['VERSION_OVERRIDE']
+          path = Path('Cargo.toml')
+          text = path.read_text(encoding='utf-8')
+          updated, count = re.subn(
+              r'(?ms)(^\[workspace\.package\].*?^version\s*=\s*")[^"]+(")',
+              rf'\g<1>{version}\g<2>',
+              text,
+              count=1,
+          )
+          if count != 1:
+              raise SystemExit('Cargo.toml の [workspace.package].version を更新できませんでした')
+          path.write_text(updated, encoding='utf-8')
+          PY
+          cargo update -w
       - name: NSIS を準備（インストーラーを作る対象。runner に無ければ Chocolatey で 3.11.0 を入れ、どちらでも 3.11 であることを確かめる）
         if: ${{ matrix.installer }}
         shell: pwsh
@@ -94,7 +121,15 @@ jobs:
         run: python tools/dist.py revision
       # ビルドする前に、配る物を作る段が本番で初めて止まる種類の失敗（許諾の照合・表記ファイルの改行・NSIS の stub・版のタグ）を落とす。
       - name: 事前確認
-        run: cargo xtask preflight --target ${{ matrix.target }}
+        env:
+          VERSION_OVERRIDE: ${{ inputs.version-override }}
+        shell: bash
+        run: |
+          if [ -n "$VERSION_OVERRIDE" ]; then
+            cargo xtask preflight --target ${{ matrix.target }} --only licenses,attributes,nsis,mcpb,macos,targets,workflows
+          else
+            cargo xtask preflight --target ${{ matrix.target }}
+          fi
       - name: ビルドと配布物の作成
         env:
           REQUIRE_KEY: ${{ inputs.require-update-key && '--require-update-key' || '' }}

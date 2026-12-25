@@ -1,6 +1,10 @@
 name: 配布物の作成
 
 on:
+  push:
+    tags:
+      - '[0-9]+.[0-9]+.[0-9]+'
+      - '[0-9]+.[0-9]+.[0-9]+-*'
   workflow_dispatch:
     inputs:
       kind:
@@ -40,12 +44,36 @@ jobs:
       experimental: ${{ steps.plan.outputs.experimental }}
       pattern: ${{ steps.plan.outputs.pattern }}
       tree: ${{ steps.plan.outputs.tree }}
+      version: ${{ steps.plan.outputs.version }}
+      kind: ${{ steps.plan.outputs.kind }}
+      is_tag: ${{ steps.plan.outputs.is_tag }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
       - id: plan
-        run: python3 tools/dist.py plan
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_KIND: ${{ inputs.kind }}
+        run: |
+          python3 tools/dist.py plan
+          python3 - <<'PY'
+          import os, re
+          is_tag = os.environ['EVENT_NAME'] == 'push' and os.environ['REF_TYPE'] == 'tag'
+          version = os.environ['REF_NAME'] if is_tag else ''
+          if is_tag:
+              if not re.fullmatch(r'\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)\.\d+)?', version):
+                  raise SystemExit(f'タグの形が SemVer に合いません: {version}')
+              kind = 'prerelease' if '-' in version else 'stable'
+          else:
+              kind = os.environ['INPUT_KIND']
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
+              f.write(f'is_tag={"true" if is_tag else "false"}\n')
+              f.write(f'version={version}\n')
+              f.write(f'kind={kind}\n')
+          PY
 
   find:
     name: CI の成果物を探す
@@ -68,7 +96,7 @@ jobs:
           TREE: ${{ needs.plan.outputs.tree }}
           TARGETS: ${{ needs.plan.outputs.targets }}
           OPTIONAL: ${{ needs.plan.outputs.experimental }}
-          REBUILD: ${{ inputs.rebuild }}
+          REBUILD: ${{ needs.plan.outputs.is_tag == 'true' || inputs.rebuild }}
         run: >
           python3 tools/dist.py find --repo "$GITHUB_REPOSITORY" --tree "$TREE" --targets "$TARGETS" --optional "$OPTIONAL"
           --work "$RUNNER_TEMP/found" --rebuild "$REBUILD"
@@ -83,6 +111,7 @@ jobs:
       require-update-key: ${{ !inputs.dry-run }}
       update-public-key: ${{ vars.PIGMENTRA_UPDATE_PUBLIC_KEY }}
       retention-days: 7
+      version-override: ${{ needs.plan.outputs.version }}
 
   metadata:
     needs: [plan, find, build]
@@ -116,11 +145,34 @@ jobs:
           github-token: ${{ github.token }}
       - run: rustup toolchain install stable --profile minimal --no-self-update
       - run: rustup default stable
+      - name: タグの版を Cargo.toml と Cargo.lock に当てる
+        if: ${{ needs.plan.outputs.version != '' }}
+        env:
+          VERSION_OVERRIDE: ${{ needs.plan.outputs.version }}
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os, re
+          from pathlib import Path
+          version = os.environ['VERSION_OVERRIDE']
+          path = Path('Cargo.toml')
+          text = path.read_text(encoding='utf-8')
+          updated, count = re.subn(
+              r'(?ms)(^\[workspace\.package\].*?^version\s*=\s*")[^"]+(")',
+              rf'\g<1>{version}\g<2>',
+              text,
+              count=1,
+          )
+          if count != 1:
+              raise SystemExit('Cargo.toml の [workspace.package].version を更新できませんでした')
+          path.write_text(updated, encoding='utf-8')
+          PY
+          cargo update -w
       - name: 版の確認
         id: version
         shell: bash
         env:
-          RELEASE_KIND: ${{ inputs.kind }}
+          RELEASE_KIND: ${{ needs.plan.outputs.kind }}
         run: |
           cargo metadata --locked --no-deps --format-version 1 > target/metadata.json
           python3 - <<'PY'
@@ -134,9 +186,11 @@ jobs:
               f.write('version=' + v + '\n')
           PY
       # PR の CI の事前確認が見たのは、その PR の時点のタグ。CI から受け取る道でも、出す今、タグがまだ無いことと種類・版が合うことを確かめ直す。
+      # タグの push から動かした回は、そのタグが既にあるため省く（SemVer と種類は plan で確かめ済み）。
       - name: 版の事前確認（タグがまだ無い・種類と版が合う）
+        if: ${{ needs.plan.outputs.is_tag != 'true' }}
         env:
-          RELEASE_KIND: ${{ inputs.kind }}
+          RELEASE_KIND: ${{ needs.plan.outputs.kind }}
         run: cargo xtask preflight --only version --kind "$RELEASE_KIND"
       - name: 受け取った配る物の目録を確認して集める
         env:
@@ -195,10 +249,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           VERSION: ${{ needs.metadata.outputs.version }}
-          RELEASE_KIND: ${{ inputs.kind }}
+          RELEASE_KIND: ${{ needs.plan.outputs.kind }}
+          IS_TAG: ${{ needs.plan.outputs.is_tag }}
         shell: bash
         run: |
           rm target/dist/updater-v1.json
-          args=(--draft --target "$GITHUB_SHA" --title "Pigmentra $VERSION" --notes '')
+          args=(--draft --target "$GITHUB_SHA" --title "Pigmentra $VERSION")
+          if [ "$IS_TAG" = true ]; then args+=(--generate-notes); else args+=(--notes ''); fi
           if [ "$RELEASE_KIND" = prerelease ]; then args+=(--prerelease); fi
           gh release create "$VERSION" "${args[@]}" target/dist/*
