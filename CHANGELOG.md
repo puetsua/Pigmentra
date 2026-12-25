@@ -2,6 +2,41 @@
 
 > Pigmentra is forked from [YozoraKurage/YoluPainter](https://github.com/YozoraKurage/YoluPainter) (v0.4.0) and has merged its changes up to v0.7.0. Sections titled "YoluPainter x.y.z" below document the upstream YoluPainter history.
 
+## 0.4.0
+
+### English
+
+- **Direct `.blend` model import** (#5): Import `.blend` files directly via Blender CLI, including automatic detection of Steam Blender installs.
+- **Hide symmetry guide toggle** (#14): Hide symmetry ruler guides while painting without disabling symmetry itself (View menu, command palette, and Ruler tool properties).
+- **3D symmetry Paint Hidden Surfaces discoverability** (#13): Added a contextual **Paint Hidden Surfaces** toggle in the Brush, Shape, and Ruler options bars when a 3D symmetry ruler is active, a default toggle in Ruler tool → Symmetry properties for new 3D symmetry rulers, a clarifying tooltip in Properties → Ruler, and the `ruler.symmetry_hidden_surfaces` command.
+- **Visibility drag & Bopomofo glyphs** (#16): Drag across eye icons to toggle layer visibility in a single undo step, and added Bopomofo glyphs and tone marks to the bundled UI fonts.
+- **Color & mask eraser fixes** (#15, #17, #18): Fixed inverted eraser behavior when painting on masks, merged Erase into the main/sub/erase three-way color swatch control, and removed the unused Reset Default Colors action / `D` shortcut.
+- **Help menu & localization fixes** (#6, #12): Localized the app name, simplified the Help menu, and renamed "symmetry copies" to "symmetry-mapped points".
+- **Dialog & font fixes** (#3, #4): Unsaved project save dialogs now start in the loaded model's folder, and fixed BIZ UDPGothic 8 glyph hinting clipping in the New Project dialog.
+- **Distribution & CI**: Trimmed release assets to Windows only (dropped macOS and Linux distributions) and bumped `mach-dxcompiler-rs` to `0.1.8` (#22).
+
+### 正體中文
+
+- **直接匯入 `.blend` 模型檔**（#5）：透過 Blender CLI 直接讀取 `.blend` 檔，並自動偵測 Steam 版 Blender。
+- **隱藏對稱輔助線切換**（#14）：作畫時可隱藏對稱尺規的輔助線而不停用對稱（檢視選單、命令面板與尺規工具屬性）。
+- **提升 3D 對稱「也繪製看不見的面」可發現性**（#13）：當有啟用中的 3D 對稱尺規時，在筆刷、形狀與尺規工具的選項列顯示切換按鈕；在尺規工具 → 對稱屬性新增建立新 3D 對稱尺規的預設開關；在屬性 → 尺規補上說明提示與 `ruler.symmetry_hidden_surfaces` 命令。
+- **眼睛圖示拖曳與注音符號支援**（#16）：按住並拖曳眼睛圖示可一次切換多列可見度（合併為單一復原步驟），並在內建介面字型補上注音符號與聲調。
+- **色彩與遮罩擦除修正**（#15、#17、#18）：修正遮罩上作畫時擦除效果相反的問題，將「消除」併入主色／副色／擦除三選一控制，並移除未使用的「預設顏色」功能與 `D` 快捷鍵。
+- **說明選單與在地化修正**（#6、#12）：在地化應用程式名稱、簡化說明選單，並將相關用詞統一為「對稱映射點」。
+- **對話框與字型修正**（#3、#4）：尚未儲存的專案在另存新檔時預設開啟所載入模型的資料夾，並修正 BIZ UDPGothic 8 在新專案對話框的字形裁切問題。
+- **發行與 CI**：僅發行 Windows 版本（移除 macOS 與 Linux 發行物），並將 `mach-dxcompiler-rs` 升至 `0.1.8`（#22）。
+
+### 日本語
+
+- **`.blend` モデルの直接読み込み**（#5）：Blender CLI 経由で `.blend` を直接読み込み、Steam 版 Blender の自動検出にも対応しました。
+- **対称の補助線を表示・非表示にする切り替え**（#14）：対称を有効にしたまま補助線だけ隠せるようになりました（表示メニュー、コマンドパレット、定規ツールのツールプロパティ）。
+- **3D 対称「見えない面にも写す」のアクセス改善**（#13）：3D 対称定規が有効なとき、ブラシ・図形・定規のオプションバーに切り替えボタンを表示し、定規ツールの対称プロパティに新規作成時の既定トグル、プロパティの定規欄にツールチップ、`ruler.symmetry_hidden_surfaces` コマンドを追加しました。
+- **表示アイコンのドラッグと注音符号の収録**（#16）：目のアイコンをドラッグして複数行の表示を 1 回の取り消しで切り替えられるようにし、同梱フォントに注音符号と声調記号を追加しました。
+- **色とマスク消しゴムの修正**（#15・#17・#18）：マスク描画時の消しゴムが逆になっていた問題を修正し、消去をメイン／サブ／消しゴムの 3 択に統合し、既定の色へ戻す機能と `D` ショートカットを削除しました。
+- **ヘルプメニューと翻訳の調整**（#6・#12）：アプリ名を地域化し、ヘルプメニューを整理し、対称の写しの表現を統一しました。
+- **ダイアログとフォントの修正**（#3・#4）：未保存プロジェクトの保存ダイアログが読み込んだモデルのフォルダから開くようにし、BIZ UDPGothic 8 のグリフ上端切れを修正しました。
+- **配布と CI**：配布対象を Windows のみに整理し（macOS・Linux 配布を終了）、`mach-dxcompiler-rs` を `0.1.8` に更新しました（#22）。
+
 ## 0.3.1
 
 ### English
