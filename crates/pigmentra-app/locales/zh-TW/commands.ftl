@@ -41,6 +41,7 @@ commands-hide-or-show-the-ui = 隱藏或顯示介面
 commands-snap-to-ruler = 吸附至尺規
 commands-snap-to-special-ruler = 吸附至特殊尺規
 commands-switch-the-snapping-special-ruler = 切換吸附的特殊尺規
+commands-show-symmetry-guide = 顯示對稱輔助線
 commands-swap-main-and-sub-colors = 交換主色與副色
 commands-smaller-brush = 縮小筆刷
 commands-larger-brush = 放大筆刷

@@ -44,6 +44,7 @@ rulers-perspective = Perspective
 rulers-symmetry = Symmetry
 rulers-snap-to-ruler = Snap to Ruler
 rulers-snap-to-special-ruler = Snap to Special Ruler
+rulers-show-symmetry-guide = Show Symmetry Guide
 rulers-delete = Delete
 rulers-angle-step = Angle Step
 rulers-step = Step

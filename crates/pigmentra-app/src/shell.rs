@@ -255,6 +255,13 @@ pub fn menu_entries(app: &AppState, index: usize) -> Vec<Entry<Action>> {
                 Action::Ruler(crate::rulers::RulerAction::SwitchSpecial),
             )
             .enabled(free),
+            command_item(
+                l,
+                "view.symmetry_guide",
+                Action::Ruler(crate::rulers::RulerAction::ToggleShowSymmetry),
+            )
+            .checked(app.rulers.show_symmetry)
+            .enabled(free),
             Entry::Separator,
             crate::mode::view_menu_entry(app),
             Entry::item(l.t("shell-frame-the-model-in-the"), Action::FrameModel)

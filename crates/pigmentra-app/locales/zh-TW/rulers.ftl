@@ -44,6 +44,7 @@ rulers-perspective = 透視
 rulers-symmetry = 對稱
 rulers-snap-to-ruler = 吸附至尺規
 rulers-snap-to-special-ruler = 吸附至特殊尺規
+rulers-show-symmetry-guide = 顯示對稱輔助線
 rulers-delete = 刪除
 rulers-angle-step = 角度間隔
 rulers-step = 間隔

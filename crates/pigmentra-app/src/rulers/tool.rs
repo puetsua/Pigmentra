@@ -262,6 +262,12 @@ pub fn props(ui: &mut Ui, app: &mut AppState, rows: &mut Rows, _ctx: &egui::Cont
             app.rulers.snap_special,
             RulerAction::ToggleSnapSpecial,
         ),
+        (
+            "props.ruler.show_symmetry",
+            lang.t("rulers-show-symmetry-guide"),
+            app.rulers.show_symmetry,
+            RulerAction::ToggleShowSymmetry,
+        ),
     ] {
         let action = Action::Ruler(op);
         let key = crate::shortcuts::shortcut_text(&action);

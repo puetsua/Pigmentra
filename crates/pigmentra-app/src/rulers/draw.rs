@@ -142,6 +142,9 @@ pub fn paint_overlay(painter: &Painter, view: &CanvasView, app: &AppState) {
     let ruler_tool = app.tool == Tool::Ruler;
     let grabbed = grabbed(app);
     for shown in app.rulers_shown(super::Place::Canvas) {
+        if shown.ruler.kind == RulerKind::Symmetry && !app.rulers.show_symmetry && !ruler_tool {
+            continue;
+        }
         let ruler = match &grabbed {
             Some((owner, moved)) if *owner == shown.owner && moved.id == shown.ruler.id => moved,
             _ => shown.ruler,

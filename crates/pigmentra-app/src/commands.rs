@@ -481,6 +481,11 @@ pub static COMMANDS: &[Command] = &[
         |l| l.t("commands-switch-the-snapping-special-ruler"),
         || Action::Ruler(crate::rulers::RulerAction::SwitchSpecial),
     ),
+    press_named(
+        "view.symmetry_guide",
+        |l| l.t("commands-show-symmetry-guide"),
+        || Action::Ruler(crate::rulers::RulerAction::ToggleShowSymmetry),
+    ),
     // UI を隠す・戻す（既定のキーは Tab）
     press_named(
         "view.toggle_ui",

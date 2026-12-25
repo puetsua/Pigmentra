@@ -96,6 +96,8 @@ pub struct RulerState {
     /// 「定規にスナップ」（直線定規）と「特殊定規にスナップ」（平行線・同心円・パース・対称）。
     pub snap_ruler: bool,
     pub snap_special: bool,
+    /// ペイントのモードで対称定規の補助線・鏡の面を描くか（切っても対称の効果は残る）。
+    pub show_symmetry: bool,
     /// 選んでいる定規（持ち主のレイヤーと ID）。持ち主が選んでいるレイヤーのときだけ、2D のキャンバスにつまみが出る。
     pub selected: Option<(LayerId, RulerId)>,
     pub drag: Option<RulerDrag>,
@@ -118,6 +120,7 @@ impl Default for RulerState {
             on_layer: true,
             snap_ruler: true,
             snap_special: true,
+            show_symmetry: true,
             selected: None,
             drag: None,
             icon_drag: None,
