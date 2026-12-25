@@ -30,6 +30,15 @@ grep -rIlE 'SPDX-License-Identifier:.*GPL|GNU (Lesser|Library) General Public' ~
 
 各段の細かい手順は[GitHub の設定と起動](#github-の設定と起動)にあります。
 
+### タグだけで出す流れ（`release.yml` の tag push）
+
+`Cargo.toml` などのバージョンを上げる PR を作らずに、Git タグの push だけで配布物をビルドすることもできます。
+
+1. `main` の目的のコミットに SemVer のタグ（正式版は `X.Y.Z`、試験版は `X.Y.Z-alpha.N` / `beta.N` / `rc.N`）を付けて push します。
+2. `.github/workflows/release.yml`（**配布物の作成**）が自動で動き、CI 上でのみ `Cargo.toml` と `Cargo.lock`（`cargo update -w`）にタグの版を当てて Windows の配布物をビルド・署名します（`main` の `Cargo.toml` は書き換えません）。
+3. 完了すると **Draft Release** が作られます（`--draft`。自動で公開はしません）。
+4. **注意:** 自動更新の置き場（`updater-stable` / `updater-beta`）を更新する `update-channel.yml` は、Release が **公開（published）されたとき** だけ動きます。Draft のままでは既存アプリ（`0.3.1` 以降 / `0.4.0` 以降）の自動更新は新しい版を検出しません。内容と添付物を確認したら、Draft を **Publish**（正式版は **Latest** として公開）してください。なお、`updater-v1.json` は通常 `updater-stable` / `updater-beta` のみに置かれます（`0.3.0` だけは `releases/latest/download/updater-v1.json` を参照するため、互換用として `0.4.0` の Release にも同じ署名済み `updater-v1.json` を手動で添付しています）。
+
 ## 出す前の文書の確かめ
 
 バージョンを上げるリリース（`0.6.0` のように末尾が 0 のバージョン）では、main 向けの PR を作る前（配布のワークフローを試し運転で回す前）に、
