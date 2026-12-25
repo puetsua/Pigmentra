@@ -116,7 +116,11 @@ pub fn draw(ui: &mut Ui, app: &mut AppState, area: Rect) {
         ui,
         parts.erase,
         "color.erase",
-        "eraser",
+        if erasing {
+            "tools/eraser_selected"
+        } else {
+            "tools/eraser"
+        },
         &erase_tip(lang, app.mode),
         erasing,
         true,
