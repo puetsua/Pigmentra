@@ -290,9 +290,7 @@ impl AppState {
 
     /// 効いている 3D の対称定規の「見えない面にも写す」を切り替える。無ければ何もしない。
     fn ruler_toggle_see_through(&mut self) -> Result<(), CoreError> {
-        let Some((owner, ruler)) = self
-            .active_3d_symmetry_ruler()
-            .map(|(o, r)| (o, r.clone()))
+        let Some((owner, ruler)) = self.active_3d_symmetry_ruler().map(|(o, r)| (o, r.clone()))
         else {
             return Ok(());
         };
