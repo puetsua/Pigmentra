@@ -2015,7 +2015,7 @@
         }
       ]
     },
-    "mach-dxcompiler-rs@0.1.6+2026.09.16-48d5a66.1": {
+    "mach-dxcompiler-rs@0.1.8+2026.10.26-141dd7f.1": {
       "declared": "MIT",
       "selected": [
         "MIT",
