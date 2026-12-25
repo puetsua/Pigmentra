@@ -93,7 +93,7 @@ mod thread_time {
         let mut ts = Timespec { sec: 0, nsec: 0 };
         // SAFETY: ts は書き込める Timespec（Linux の x86_64 / aarch64 の struct timespec と同じ並び）
         let ok = unsafe { clock_gettime(CLOCK_THREAD_CPUTIME_ID, &mut ts) } == 0;
-        ok.then(|| ts.sec as f64 * 1000.0 + ts.nsec as f64 / 1e6)
+        ok.then_some(ts.sec as f64 * 1000.0 + ts.nsec as f64 / 1e6)
     }
 }
 #[cfg(not(target_os = "linux"))]
