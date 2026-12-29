@@ -253,9 +253,11 @@ pub fn show(ui: &mut Ui, app: &mut AppState) {
     let painter = ui.painter_at(body);
     let width = body.width() - bars.reserved();
     if rows.is_empty() {
-        let msg = lang.t("panels-log-empty");
         let empty = body.shrink2(vec2(PAD, PAD));
-        w::text(&painter, empty, msg, t::LABEL_DIM, Align::Center);
+        if empty.is_positive() {
+            let msg = lang.t("panels-log-empty");
+            w::text(&painter, empty, msg, t::LABEL_DIM, Align::Center);
+        }
     }
     let mut clicked = None;
     for (i, entry) in rows.iter().enumerate() {
