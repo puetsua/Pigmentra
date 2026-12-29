@@ -316,11 +316,64 @@ impl Lang {
         }
     }
 
-    /// 効果が入力のまま通している理由（日本語は core の文、英語は種類ごとの短い文。core が理由の文だけを持つ設定の不備は一般の文）。
+    /// 効果が入力のまま通している理由（日本語は core の文、正體中文・英語は種類ごとの短い文。core が理由の文だけを持つ設定の不備は一般の文）。
     pub fn inactive_reason(self, reason: &InactiveReason) -> String {
-        use generator::Inactive as I;
+        use generator::{Inactive as I, MapKind as K};
         if self == Self::Ja {
             return reason.to_string();
+        }
+        if self == Self::ZhTw {
+            let map_name = |k: &K| match k {
+                K::WorldNormal => "世界法線",
+                K::Position => "位置",
+                K::AmbientOcclusion => "環境光遮蔽",
+                K::Curvature => "曲率",
+                K::Thickness => "厚度",
+                K::TangentNormal => "切線法線",
+                K::Height => "高度",
+                K::Id => "ID",
+                K::BentNormal => "彎曲法線",
+                K::Opacity => "不透明度",
+            };
+            return match reason {
+                InactiveReason::Generator(I::MissingMap(k)) => {
+                    format!("沒有{}貼圖", map_name(k))
+                }
+                InactiveReason::Generator(I::StaleMap(k)) => {
+                    format!("{}貼圖是以其他設定烘焙的", map_name(k))
+                }
+                InactiveReason::Generator(I::UnverifiedMap(k)) => {
+                    format!("無法驗證{}貼圖", map_name(k))
+                }
+                InactiveReason::Generator(I::MapSize(k)) => {
+                    format!("{}貼圖尺寸與紋理集不同", map_name(k))
+                }
+                InactiveReason::Generator(I::PinMismatch(k)) => {
+                    format!("{}貼圖與固定的烘焙不一致", map_name(k))
+                }
+                InactiveReason::Generator(I::MissingFrame) => "不知道模型根節點位置".into(),
+                InactiveReason::Generator(I::EmptyBounds) => "位置邊界大小為零".into(),
+                InactiveReason::Generator(I::NoIdColors) => "未選擇 ID 顏色".into(),
+                InactiveReason::Generator(I::Anchor(anchor::Issue::NotChosen)) => {
+                    "未選擇錨點".into()
+                }
+                InactiveReason::Generator(I::Anchor(anchor::Issue::Missing)) => {
+                    "要讀取的錨點已不存在".into()
+                }
+                InactiveReason::Generator(I::Anchor(anchor::Issue::NotBelow)) => {
+                    "錨點不在該圖層下方".into()
+                }
+                InactiveReason::Generator(I::NoImage) => "未選擇圖片".into(),
+                InactiveReason::Generator(I::MissingImage) => {
+                    "圖片不在專案中或無法讀取".into()
+                }
+                InactiveReason::Generator(I::NoModel) => "沒有模型".into(),
+                InactiveReason::Generator(I::IslandMap) => {
+                    "UV 島貼圖超出記憶體上限".into()
+                }
+                InactiveReason::Rejected(why) if why.is_ascii() => why.clone(),
+                InactiveReason::Rejected(_) => "無法使用目前的設定".into(),
+            };
         }
         match reason {
             InactiveReason::Generator(I::MissingMap(k)) => format!("No {k:?} map"),

@@ -848,3 +848,4 @@ panels-black-mask = 黒のマスク
 panels-add-white-layer-mask-tip = 白のレイヤーマスクを追加
 panels-add-black-layer-mask-tip = 黒のレイヤーマスクを追加
 panels-alignment = アライメント
+panels-log-empty = 警告やエラーはありません。

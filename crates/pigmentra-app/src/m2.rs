@@ -702,10 +702,41 @@ pub fn dual_mode_label(lang: Lang, mode: DualBrushMode) -> &'static str {
     }
 }
 
-/// 合成モードの名前（日本語は Unity 版と同じ、英語は Photoshop の呼び名）。
+/// 合成モードの名前（日本語は Unity 版と同じ、正體中文は Photoshop/CSP 系の呼び名、英語は Photoshop の呼び名）。
 pub fn blend_label(lang: Lang, mode: BlendMode) -> &'static str {
     if lang == Lang::Ja {
         return crate::state::blend_name(mode);
+    }
+    if lang == Lang::ZhTw {
+        return match mode {
+            BlendMode::Normal => "正常",
+            BlendMode::Multiply => "色彩增值",
+            BlendMode::Screen => "濾色",
+            BlendMode::Overlay => "覆蓋",
+            BlendMode::Darken => "變暗",
+            BlendMode::Lighten => "變亮",
+            BlendMode::ColorDodge => "加亮顏色",
+            BlendMode::ColorBurn => "加深顏色",
+            BlendMode::LinearDodge => "線性加亮（增加）",
+            BlendMode::LinearBurn => "線性加深",
+            BlendMode::HardLight => "實光",
+            BlendMode::SoftLight => "柔光",
+            BlendMode::VividLight => "強烈光源",
+            BlendMode::LinearLight => "線性光源",
+            BlendMode::PinLight => "小光源",
+            BlendMode::HardMix => "實色混合",
+            BlendMode::Difference => "差異化",
+            BlendMode::Exclusion => "排除",
+            BlendMode::Subtract => "減去",
+            BlendMode::Divide => "除法",
+            BlendMode::Hue => "色相",
+            BlendMode::Saturation => "飽和度",
+            BlendMode::Color => "顏色",
+            BlendMode::Luminosity => "明度",
+            BlendMode::DarkerColor => "顏色變暗",
+            BlendMode::LighterColor => "顏色變亮",
+            BlendMode::PassThrough => "穿透",
+        };
     }
     match mode {
         BlendMode::Normal => "Normal",
