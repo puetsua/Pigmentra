@@ -48,7 +48,7 @@ A texture set is the picture that goes on materials of the model. When a texture
 
 ### Open and save
 
-File → Open… (`Ctrl+O`) opens a `.pgt`. You can also drop a `.pgt` onto the window. If there are unsaved changes, you are told "There are unsaved changes." "Review Changes" (selected at first, `Enter`) goes back to the app without opening, "Discard Changes" discards the changes and opens, and "Cancel" (`Esc`) stops. File → Open Recent lists up to 10 `.pgt` files you opened or saved, newest first (the full path shows when you point at one; "Clear Recent" empties the list; a file that cannot be found is not opened and is removed from the list). Dropping an FBX loads it into the 3D view; for PSDs and images (PNG, JPEG, TGA) you choose where they go in the "Import Files" window ([GUIDE_FILES.md](GUIDE_FILES.md)).
+File → Open… (`Ctrl+O`) opens a `.pgt`. You can also drop a `.pgt` onto the window. If there are unsaved changes, you are told "There are unsaved changes." "Save Changes" (selected at first, `Enter`) saves and opens, "Discard Changes" discards the changes and opens, and "Cancel" (`Esc`) stops. File → Open Recent lists up to 10 `.pgt` files you opened or saved, newest first (the full path shows when you point at one; "Clear Recent" empties the list; a file that cannot be found is not opened and is removed from the list). Dropping an FBX loads it into the 3D view; for PSDs and images (PNG, JPEG, TGA) you choose where they go in the "Import Files" window ([GUIDE_FILES.md](GUIDE_FILES.md)).
 
 Save with Save (`Ctrl+S`) or Save As… (`Ctrl+Shift+S`). Exporting, PSD, Save for Distribution and recovery are in [GUIDE_FILES.md](GUIDE_FILES.md). For exchanging `.pgt` files with the Unity bridge up to 0.4.x, see [UNITY.md](UNITY.md).
 
