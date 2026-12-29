@@ -399,7 +399,7 @@ impl View3dSlot {
         content: Rect,
         live: bool,
     ) {
-        app.view3d.view.view_rect = Some(content);
+        app.view3d.note_view_rect(content);
         let sense = if live {
             Sense::click_and_drag()
         } else {

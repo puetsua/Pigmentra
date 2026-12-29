@@ -1,5 +1,5 @@
-//! 保存していない変更の問い（アプリの中のモーダルのウィンドウ）。ボタンは「変更を確認」（初めから選ばれていて Enter で押される。閉じずに・進まずに
-//! アプリへ戻る）・「変更を破棄」（捨てて、閉じる・進む）・「キャンセル」（Esc。閉じない・進まない）の 3 つ。OS のメッセージのウィンドウ（rfd）は、
+//! 保存していない変更の問い（アプリの中のモーダルのウィンドウ）。ボタンは「変更を保存」（初めから選ばれていて Enter で押される。保存できたら
+//! 閉じ・進む）・「変更を破棄」（捨てて、閉じる・進む）・「キャンセル」（Esc。閉じない・進まない）の 3 つ。OS のメッセージのウィンドウ（rfd）は、
 //! Enter で押される既定のボタンを OS ごとに保証できない（Windows は `common-controls-v6` と manifest が要り、Linux の zenity は rfd が既定を決めない）ので使わない。
 //!
 //! 問いは、聞く側（`PigmentraApp`）が `Ask` を持ち、毎フレームここの `show` で描いて、選びを読む。捨てて進む先は `AfterDiscard`
@@ -54,8 +54,8 @@ pub enum AfterDiscard {
 /// 選び。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Choice {
-    /// 変更を確認（閉じずに・進まずに戻る）。
-    Review,
+    /// 変更を保存（保存できたら進む）。
+    Save,
     /// 変更を破棄（捨てて進む）。
     Discard,
     /// キャンセル。
@@ -67,10 +67,10 @@ pub fn window_id() -> Id {
     Id::new("pigmentra.window.discard")
 }
 
-/// ボタンの名前（変更を確認・変更を破棄・キャンセル）。
+/// ボタンの名前（変更を保存・変更を破棄・キャンセル）。
 pub fn labels(lang: Lang) -> [&'static str; 3] {
     [
-        lang.t("discard-review-changes"),
+        lang.t("discard-save-changes"),
         lang.t("discard-discard-changes"),
         lang.t("discard-cancel"),
     ]
@@ -84,13 +84,13 @@ pub fn quit_label(lang: Lang) -> &'static str {
 const SIZE: egui::Vec2 = vec2(440.0, 150.0);
 const BUTTON: egui::Vec2 = vec2(116.0, 28.0);
 
-/// 問いを描き、選びがあれば返す。Enter は初めから選んでいるボタン（変更の問いは「変更を確認」・仕事だけの問いは「キャンセル」）、Esc とウィンドウの
+/// 問いを描き、選びがあれば返す。Enter は初めから選んでいるボタン（変更の問いは「変更を保存」・仕事だけの問いは「キャンセル」）、Esc とウィンドウの
 /// 閉じるボタンは「キャンセル」。
 pub fn show(ctx: &egui::Context, lang: Lang, ask: &Ask) -> Option<Choice> {
     let id = window_id();
-    let [review, discard, cancel] = labels(lang);
+    let [save, discard, cancel] = labels(lang);
     let spec = window::Spec {
-        title: "Pigmentra",
+        title: lang.app_name(),
         icon: None,
         size: SIZE,
         modal: true,
@@ -118,14 +118,14 @@ pub fn show(ctx: &egui::Context, lang: Lang, ask: &Ask) -> Option<Choice> {
         };
         let buttons: Vec<(Choice, Rect, String, bool)> = match ask.kind {
             Kind::Changes => {
-                // 右から並べる: キャンセル・変更を破棄・変更を確認（左端が初めの選び）
+                // 右から並べる: キャンセル・変更を破棄・変更を保存（左端が初めの選び）
                 let c = place(cancel, false);
                 let d = place(discard, false);
-                let r = place(review, true);
+                let s = place(save, true);
                 vec![
                     (Choice::Cancel, c.0, c.1, c.2),
                     (Choice::Discard, d.0, d.1, d.2),
-                    (Choice::Review, r.0, r.1, r.2),
+                    (Choice::Save, s.0, s.1, s.2),
                 ]
             }
             Kind::JobsOnly => {
@@ -157,7 +157,7 @@ pub fn show(ctx: &egui::Context, lang: Lang, ask: &Ask) -> Option<Choice> {
     ctx.data_mut(|d| d.insert_temp(id.with("offset"), offset));
     if chosen.is_none() && enter {
         chosen = Some(match ask.kind {
-            Kind::Changes => Choice::Review,
+            Kind::Changes => Choice::Save,
             Kind::JobsOnly => Choice::Cancel,
         });
     }
@@ -170,4 +170,67 @@ pub fn show(ctx: &egui::Context, lang: Lang, ask: &Ask) -> Option<Choice> {
 /// ウィンドウの最後に描いた矩形（テストが読む）。
 pub fn window_rect(ctx: &egui::Context) -> Option<Rect> {
     window::last_rect(ctx, window_id())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn run_with_key(lang: Lang, kind: Kind, key: Option<Key>) -> Option<Choice> {
+        let ctx = egui::Context::default();
+        let mut fonts = egui::FontDefinitions::default();
+        let default = fonts
+            .families
+            .get(&egui::FontFamily::Proportional)
+            .cloned()
+            .unwrap_or_default();
+        fonts
+            .families
+            .insert(egui::FontFamily::Name(t::BOLD.into()), default);
+        ctx.set_fonts(fonts);
+        let mut input = egui::RawInput::default();
+        if let Some(key) = key {
+            input.events.push(egui::Event::Key {
+                key,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: Modifiers::NONE,
+            });
+        }
+        let ask = Ask {
+            kind,
+            text: "test".into(),
+            then: AfterDiscard::Close,
+        };
+        let mut choice = None;
+        let mut output = ctx.run_ui(input, |ui| {
+            choice = show(ui.ctx(), lang, &ask);
+        });
+        output.textures_delta.clear();
+        choice
+    }
+
+    #[test]
+    fn labels_include_save_discard_cancel() {
+        assert_eq!(labels(Lang::ZhTw), ["儲存變更", "捨棄變更", "取消"]);
+        assert_eq!(labels(Lang::En), ["Save Changes", "Discard Changes", "Cancel"]);
+        assert_eq!(labels(Lang::Ja), ["変更を保存", "変更を破棄", "キャンセル"]);
+    }
+
+    #[test]
+    fn enter_and_escape_return_expected_choice() {
+        assert_eq!(
+            run_with_key(Lang::ZhTw, Kind::Changes, Some(Key::Enter)),
+            Some(Choice::Save)
+        );
+        assert_eq!(
+            run_with_key(Lang::ZhTw, Kind::JobsOnly, Some(Key::Enter)),
+            Some(Choice::Cancel)
+        );
+        assert_eq!(
+            run_with_key(Lang::ZhTw, Kind::Changes, Some(Key::Escape)),
+            Some(Choice::Cancel)
+        );
+    }
 }

@@ -645,6 +645,8 @@ pub struct PigmentraApp {
     closing: bool,
     /// 問いに「変更を破棄」と答えた（次に閉じる流れを回すとき、もう問わずに閉じる）。
     close_discarded: bool,
+    /// 問いに「変更を保存」と答えたあとの続き（保存先を選ぶウィンドウ・裏のスレッドの保存が終わるまで持つ）。
+    after_discard_save: Option<crate::discard::AfterDiscard>,
     /// 問いをアプリの中のウィンドウで出すか（実際のウィンドウは `dialogs` と同じ。テストは単独で入れて、問いのウィンドウだけを確かめる）。
     discard_window: bool,
     /// OS の終了を待たせる印（`session_end::set_saving`）に最後に伝えた「保存の間か」。ウィンドウが見えている間は `ui`、隠れている間は `logic` が
@@ -1184,6 +1186,7 @@ impl PigmentraApp {
             dialogs: false,
             closing: false,
             close_discarded: false,
+            after_discard_save: None,
             discard_window: false,
             close_answer: None,
             custom_frame: false,
@@ -1702,11 +1705,29 @@ impl PigmentraApp {
         }
     }
 
-    /// 捨てずに戻る（変更を確認・キャンセル）。答えを待っていた Live Link の頼みには「捨てない」と答える。
+    /// 捨てずに戻る（保存の取り消し・失敗・キャンセル）。答えを待っていた Live Link の頼みには「捨てない」と答える。
     fn decline_after_discard(&mut self, then: crate::discard::AfterDiscard) {
         if then == crate::discard::AfterDiscard::LinkDiscard {
             self.link.answer_discard(false);
         }
+    }
+
+    /// 問いで「変更を保存」を選んだあとの保存が終わったら、変更が無ければ続きへ進み、残っていれば（保存先の取り消し・失敗）戻る。
+    fn finish_discard_save(&mut self) {
+        if self.after_discard_save.is_none()
+            || self.state.outbox.dialog_request.is_some()
+            || self.state.is_saving()
+        {
+            return;
+        }
+        let Some(then) = self.after_discard_save.take() else {
+            return;
+        };
+        if self.state.session.is_modified() {
+            self.decline_after_discard(then);
+            return;
+        }
+        self.run_after_discard(then);
     }
 
     /// 読み込む PSD を選んで、`target` へ読む。
@@ -1737,10 +1758,15 @@ impl PigmentraApp {
         // 答えの続きは次のフレームの頼みで当てる（入力が無くても描き直す）
         ctx.request_repaint();
         match choice {
-            crate::discard::Choice::Discard => self.run_after_discard(ask.then),
-            crate::discard::Choice::Review | crate::discard::Choice::Cancel => {
-                self.decline_after_discard(ask.then);
+            crate::discard::Choice::Save => {
+                if !self.state.is_saving() {
+                    self.state.apply(Action::SaveProject);
+                }
+                self.after_discard_save = Some(ask.then);
+                self.finish_discard_save();
             }
+            crate::discard::Choice::Discard => self.run_after_discard(ask.then),
+            crate::discard::Choice::Cancel => self.decline_after_discard(ask.then),
         }
     }
 
@@ -2776,6 +2802,8 @@ impl PigmentraApp {
         self.state.services.link = self.link.view(&self.state);
         // 「保存して更新」: 保存先を選ぶウィンドウも済んだこのフレームの終わりに、保存の結果を見て入れる
         self.state.update_finish_save();
+        // 保存していない変更の問いで「変更を保存」を選んだ続き
+        self.finish_discard_save();
         // 終了・ウィンドウを閉じる: 保存していない変更があれば聞く（ウィンドウを開かないテストでは聞かない）
         self.close_and_ask(&ctx);
     }

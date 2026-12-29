@@ -173,11 +173,19 @@ pub struct View3dState {
 }
 
 impl ViewState {
-    /// カメラを、この境界が全部入る既定の向きの位置へ置き直す。手で選んだ正投影は保ち、軸の向きで自動で替えた正投影は透視へ戻す
+    /// カメラを、この境界が全部入る既定の向きの位置へ置き直す。表示域の大きさが分かっているなら縦横の狭い方に合わせて収め、
+    /// まだ分かっていないなら最初の描画で合わせ直す印を付ける。手で選んだ正投影は保ち、軸の向きで自動で替えた正投影は透視へ戻す
     /// （既定の向きは軸の向きではない）。
     fn reframe(&mut self, bounds: &pigmentra_core::geometry::Bounds) {
         let orthographic = self.camera.is_orthographic() && !self.auto_orthographic;
         self.camera = OrbitCamera::framing(bounds);
+        if let Some(rect) = self.view_rect.filter(|r| r.width() > 1.0 && r.height() > 1.0) {
+            self.camera
+                .frame_bounds(bounds, rect.width(), rect.height());
+            self.needs_reframe = false;
+        } else {
+            self.needs_reframe = true;
+        }
         self.camera.set_orthographic(orthographic);
         self.auto_orthographic = false;
     }
@@ -212,6 +220,8 @@ pub struct ViewState {
     pub input: SurfaceInput,
     /// 最後に描いた表示域（画面の点。パイから「収める」ときの縦横の比・G/R/S の線と札）。
     pub view_rect: Option<egui::Rect>,
+    /// 表示域の大きさが分からないうちに全体表示へ置いたため、次に有効な表示域を受けたら合わせ直す。
+    needs_reframe: bool,
     /// このビューの隠し方と、ハイドのモードの画面の状態（引き出し・シェルフの開閉・選んだ UV アイランド）。
     pub hide: hide::ViewHide,
     /// このビューのポーズ（シェルフのポーズのプリセット。今のポーズでなければ、その形を `pose_model` に持つ）。
@@ -667,6 +677,16 @@ impl View3dState {
         }
     }
 
+    /// 今のビューの表示域を覚える。大きさが分からないまま全体表示へ置いた直後なら、この表示域で合わせ直す。
+    pub(crate) fn note_view_rect(&mut self, rect: egui::Rect) {
+        self.view.view_rect = Some(rect);
+        if self.view.needs_reframe && rect.width() > 1.0 && rect.height() > 1.0 {
+            if let Some(bounds) = self.full.as_ref().map(|m| m.geometry.bounds()) {
+                self.view.reframe(&bounds);
+            }
+        }
+    }
+
     /// ストロークが終わったら、待たせていたモデル・閉じる・隠すを当てる。
     pub(crate) fn stroke_ended(&mut self) {
         self.view.input.stroke = None;
@@ -772,5 +792,79 @@ fn same_shape(a: &Shape, b: &Shape) -> bool {
     match (&a.model, &b.model) {
         (Some(x), Some(y)) => Arc::ptr_eq(x, y),
         _ => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use pigmentra_core::glam::Vec3;
+
+    fn corners(bounds: &pigmentra_core::geometry::Bounds) -> [Vec3; 8] {
+        let c = bounds.center;
+        let e = bounds.extents;
+        [
+            c + Vec3::new(-e.x, -e.y, -e.z),
+            c + Vec3::new(-e.x, -e.y, e.z),
+            c + Vec3::new(-e.x, e.y, -e.z),
+            c + Vec3::new(-e.x, e.y, e.z),
+            c + Vec3::new(e.x, -e.y, -e.z),
+            c + Vec3::new(e.x, -e.y, e.z),
+            c + Vec3::new(e.x, e.y, -e.z),
+            c + Vec3::new(e.x, e.y, e.z),
+        ]
+    }
+
+    fn all_corners_visible(camera: &OrbitCamera, bounds: &pigmentra_core::geometry::Bounds, w: f32, h: f32) -> bool {
+        let view = camera.view(w, h);
+        corners(bounds).into_iter().all(|p| {
+            view.to_screen(p)
+                .is_some_and(|s| s.x >= 0.0 && s.x <= w && s.y >= 0.0 && s.y <= h)
+        })
+    }
+
+    #[test]
+    fn framing_waits_for_first_view_rect_and_fits_narrow_view() {
+        let mut state = View3dState::default();
+        let model = ViewModel::demo(1);
+        let bounds = model.geometry.bounds();
+        state.set_model(model);
+        let default_distance = OrbitCamera::framing(&bounds).distance;
+
+        assert!(state.view.needs_reframe);
+        assert_eq!(state.view.camera.distance, default_distance);
+
+        // 縦長の表示域（左右に 3D ビューとキャンバスを並べたときのような比）
+        let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(480.0, 900.0));
+        state.note_view_rect(rect);
+
+        assert!(!state.view.needs_reframe);
+        assert!(state.view.camera.distance > default_distance);
+        assert!(all_corners_visible(&state.view.camera, &bounds, rect.width(), rect.height()));
+
+        // 以後の描画では、利用者が動かしたカメラを上書きしない
+        state.view.camera.distance *= 0.5;
+        let user_distance = state.view.camera.distance;
+        state.note_view_rect(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 900.0)));
+        assert_eq!(state.view.camera.distance, user_distance);
+    }
+
+    #[test]
+    fn frame_model_uses_current_view_rect_and_preserves_orthographic() {
+        let mut state = View3dState::default();
+        let model = ViewModel::demo(1);
+        let bounds = model.geometry.bounds();
+        let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(480.0, 900.0));
+        state.note_view_rect(rect);
+        state.set_model(model);
+
+        state.view.camera.set_orthographic(true);
+        state.view.camera.orbit(60.0, 20.0);
+        state.frame_model();
+
+        assert!(state.view.camera.is_orthographic());
+        assert_eq!(state.view.camera.yaw, pigmentra_core::geometry::DEFAULT_YAW);
+        assert_eq!(state.view.camera.pitch, pigmentra_core::geometry::DEFAULT_PITCH);
+        assert!(all_corners_visible(&state.view.camera, &bounds, rect.width(), rect.height()));
     }
 }
