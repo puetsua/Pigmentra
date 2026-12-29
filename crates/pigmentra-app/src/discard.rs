@@ -26,7 +26,7 @@ pub enum Kind {
 pub struct Ask {
     pub kind: Kind,
     pub text: String,
-    /// 答えが「変更を破棄」のときに続ける処理。
+    /// 答えが「変更を保存」（保存に成功したあと）または「変更を破棄」のときに続ける処理。
     pub then: AfterDiscard,
 }
 

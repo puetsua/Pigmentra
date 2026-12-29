@@ -1274,17 +1274,17 @@ impl PigmentraApp {
             self.state.services.link = self.link.view(&self.state);
         }
         // Live Link の違う相手の頼み: 保存していない変更を捨ててよいか（「開く」と同じ確かめ）
-        if self.link.wants_discard() {
+        if self.link.wants_discard() && self.after_discard_save.is_none() {
             self.discard_then(crate::discard::AfterDiscard::LinkDiscard);
         }
         // 復旧の世代を開く頼み（今の変更を捨ててよいか聞いてから。ウィンドウを開かない試験では聞かない）
-        if self.state.ui.discard_ask.is_none() {
+        if self.state.ui.discard_ask.is_none() && self.after_discard_save.is_none() {
             if let Some(open) = self.state.services.recovery.take_open_request() {
                 self.discard_then(crate::discard::AfterDiscard::Recovery(open));
             }
         }
         // 最近開いたプロジェクトから開く（ウィンドウは開かない）。保存していない変更は、「開く」と同じ問い
-        if self.state.ui.discard_ask.is_none() {
+        if self.state.ui.discard_ask.is_none() && self.after_discard_save.is_none() {
             if let Some(DialogRequest::OpenPath(path)) = self.state.outbox.dialog_request.clone() {
                 self.state.outbox.dialog_request = None;
                 self.discard_then(crate::discard::AfterDiscard::OpenPath(path));
@@ -1606,8 +1606,8 @@ impl PigmentraApp {
         if !self.asks_in_app() || self.close_discarded {
             return true;
         }
-        // 閉じる頼みは止めて（`close_flow`）、アプリの中のウィンドウで聞く。答えが「変更を破棄」・「終わる」なら、もう一度閉じる流れを回して閉じる
-        if self.state.ui.discard_ask.is_none() {
+        // 閉じる頼みは止めて（`close_flow`）、アプリの中のウィンドウで聞く。答えが「変更を保存」（保存後）・「変更を破棄」・「終わる」なら、もう一度閉じる流れを回して閉じる
+        if self.state.ui.discard_ask.is_none() && self.after_discard_save.is_none() {
             self.state.ui.discard_ask = Some(crate::discard::Ask {
                 kind: if self.state.session.is_modified() {
                     crate::discard::Kind::Changes
@@ -1639,7 +1639,7 @@ impl PigmentraApp {
             self.run_after_discard(then);
             return;
         }
-        if self.state.ui.discard_ask.is_some() {
+        if self.state.ui.discard_ask.is_some() || self.after_discard_save.is_some() {
             return;
         }
         self.state.ui.discard_ask = Some(crate::discard::Ask {
