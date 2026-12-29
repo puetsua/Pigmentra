@@ -117,11 +117,11 @@ impl RampSets {
         &self.user
     }
 
-    /// 組の名前（組み込みは日本語・英語、利用者の組は「自分のグラデーション」）。
+    /// 組の名前（組み込みは表示の言語から引き、利用者の組は「自分のグラデーション」）。
     pub fn group_name(lang: Lang, group: usize) -> String {
         let builtins = builtin::groups([0.0; 4], [0.0; 4]);
         match builtins.get(group) {
-            Some(g) => lang.pick(g.ja, g.en).to_owned(),
+            Some(g) => (g.name)(lang).to_owned(),
             None => lang.t("rampsets-mine").to_owned(),
         }
     }
@@ -134,7 +134,7 @@ impl RampSets {
                 .items
                 .into_iter()
                 .map(|b| Entry {
-                    name: lang.pick(b.ja, b.en).to_owned(),
+                    name: (b.name)(lang).to_owned(),
                     ramp: b.ramp,
                 })
                 .collect(),
